@@ -3,6 +3,10 @@ package com.ingsis.snippetManager.snippet;
 import com.ingsis.snippetManager.authentication.AuthenticationService;
 import com.ingsis.snippetManager.intermediate.azureStorageConfig.AssetService;
 import com.ingsis.snippetManager.intermediate.engine.EngineService;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveEventsResponse;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveInputRequest;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveRequest;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveResponse;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.RunSnippetRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.SimpleRunSnippet;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.RunSnippetResponseDTO;
@@ -18,6 +22,7 @@ import com.ingsis.snippetManager.snippet.dto.SnippetDetailDTO;
 import com.ingsis.snippetManager.snippet.dto.SnippetListItemDTO;
 import com.ingsis.snippetManager.snippet.dto.filters.Order;
 import com.ingsis.snippetManager.snippet.dto.filters.Property;
+import com.ingsis.snippetManager.snippet.dto.filters.SortBy;
 import com.ingsis.snippetManager.snippet.dto.snippetDTO.ShareDTO;
 import com.ingsis.snippetManager.snippet.dto.snippetDTO.SnippetFilterDTO;
 import com.ingsis.snippetManager.snippet.dto.snippetDTO.SnippetResponseDTO;
@@ -26,7 +31,6 @@ import com.ingsis.snippetManager.snippet.dto.testing.TestDTO;
 import com.ingsis.snippetManager.snippet.formatted.SnippetFormatted;
 import com.ingsis.snippetManager.snippet.formatted.SnippetFormattedInterface;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +46,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SnippetService {
@@ -98,141 +103,201 @@ public class SnippetService {
         return userPermissionService.getUserSnippets(subject, authorizationActions, token);
     }
 
+    /**
+     * US #1/#3: the snippet is only stored if the parser accepts it. Otherwise the
+     * response is FAILED and {@code error} carries the violated rule with its line
+     * and column, as the engine reports it.
+     */
     public SnippetResponseDTO createSnippet(Snippet snippet, Jwt jwt, AuthorizationActions actions, String content) {
+        ResponseEntity<String> user = createUser(snippet, jwt, actions);
+        if (user == null || !user.getStatusCode().is2xxSuccessful()) {
+            throw new NoSuchElementException("Forbidden");
+        }
         try {
-            ResponseEntity<String> user = createUser(snippet, jwt, actions);
-            if (!user.getStatusCode().is2xxSuccessful()) {
-                throw new NoSuchElementException("Forbidden");
-            }
             saveSnippetContent(snippet.getId(), content);
             ValidationResult result = ruleService.validateSnippet(new SimpleRunSnippet(snippet.getId(),
                     SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion()), jwt);
 
             if (!result.valid()) {
-                deleteSnippetUserAuthorization(jwt, snippet.getId());
-                assetService.deleteSnippet(snippet.getId());
-                return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                        snippet.getVersion(), getOwnerId(jwt), content, "FAILED");
+                rollbackCreate(jwt, snippet.getId());
+                return response(snippet, getOwnerId(jwt), content, FAILED, validationError(result));
             }
             repository.save(snippet);
-            return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                    snippet.getVersion(), getOwnerId(jwt), content, "PENDING");
+            enqueueLint(snippet, jwt);
+            return response(snippet, getOwnerId(jwt), content, PENDING, null);
         } catch (Exception e) {
-            deleteSnippetUserAuthorization(jwt, snippet.getId());
-            assetService.deleteSnippet(snippet.getId());
-            return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                    snippet.getVersion(), getOwnerId(jwt), content, "FAILED");
+            logger.error("Could not create snippet {}: {}", snippet.getId(), e.getMessage(), e);
+            rollbackCreate(jwt, snippet.getId());
+            return response(snippet, getOwnerId(jwt), content, FAILED, "Could not create snippet: " + e.getMessage());
         }
     }
 
+    /**
+     * US #2/#4: the new content is validated against the language and version sent
+     * in the update (not the stored ones). An invalid update leaves the snippet
+     * untouched and returns the parser error.
+     */
     public SnippetResponseDTO updateSnippet(UUID id, Jwt jwt, Snippet updatedSnippet, String content) {
         String userId = getOwnerId(jwt);
         if (!validateSnippet(userId, id, AuthorizationActions.ALL, getToken(jwt))) {
-            return new SnippetResponseDTO(null, null, null, null, userId, null, "forbidden");
+            throw new NoSuchElementException("Forbidden");
         }
-        Snippet snippet = repository.findById(id).orElseThrow(() -> new RuntimeException("Snippet not found"));
-        UUID random = UUID.randomUUID();
-        assetService.saveSnippet(random, content == null ? "" : content);
-        ValidationResult result = ruleService.validateSnippet(new SimpleRunSnippet(random,
-                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion()), jwt);
-        if (!result.valid()) {
-            return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                    snippet.getVersion(), userId, content, "FAILED");
-        }
-        snippet.setName(updatedSnippet.getName());
-        snippet.setDescription(updatedSnippet.getDescription());
-        snippet.setLanguage(updatedSnippet.getLanguage());
-        snippet.setVersion(updatedSnippet.getVersion());
+        Snippet snippet = repository.findById(id).orElseThrow(() -> new NoSuchElementException("Snippet not found"));
+        String language = updatedSnippet.getLanguage() != null ? updatedSnippet.getLanguage() : snippet.getLanguage();
+        String version = updatedSnippet.getVersion() != null ? updatedSnippet.getVersion() : snippet.getVersion();
+        String newContent = content == null ? "" : content;
+
+        UUID candidate = UUID.randomUUID();
+        ValidationResult result;
         try {
-            assetService.saveSnippet(snippet.getId(), content == null ? "" : content);
+            assetService.saveSnippet(candidate, newContent);
+            result = ruleService.validateSnippet(
+                    new SimpleRunSnippet(candidate, SupportedLanguage.valueOf(language.toUpperCase()), version), jwt);
+        } finally {
+            deleteQuietly(candidate);
+        }
+        if (!result.valid()) {
+            return response(snippet, userId, content, FAILED, validationError(result));
+        }
+
+        snippet.setName(updatedSnippet.getName() != null ? updatedSnippet.getName() : snippet.getName());
+        snippet.setDescription(updatedSnippet.getDescription());
+        snippet.setLanguage(language);
+        snippet.setVersion(version);
+        try {
+            assetService.saveSnippet(snippet.getId(), newContent);
             repository.save(snippet);
         } catch (Exception e) {
-            assetService.deleteSnippet(random);
-            return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                    snippet.getVersion(), userId, content, "FAILED");
+            logger.error("Could not update snippet {}: {}", id, e.getMessage(), e);
+            return response(snippet, userId, content, FAILED, "Could not update snippet: " + e.getMessage());
         }
+        enqueueLint(snippet, jwt);
         testingService.runAllTestsForSnippet(snippet.getId(), jwt);
-        return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(), snippet.getVersion(),
-                userId, content, "PENDING");
+        return response(snippet, userId, content, PENDING, null);
     }
 
+    private static final String FAILED = "FAILED";
+    private static final String PENDING = "PENDING";
+
+    private static SnippetResponseDTO response(Snippet snippet, String user, String content, String status,
+            String error) {
+        return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(), snippet.getVersion(),
+                user, content, status, error);
+    }
+
+    private static String validationError(ValidationResult result) {
+        return result.message() != null && !result.message().isBlank() ? result.message() : "Invalid snippet";
+    }
+
+    /**
+     * Undoes a rejected create (permission + content) without hiding the original
+     * error.
+     */
+    private void rollbackCreate(Jwt jwt, UUID snippetId) {
+        try {
+            deleteSnippetUserAuthorization(jwt, snippetId);
+        } catch (RuntimeException e) {
+            logger.warn("Could not remove permissions of rejected snippet {}: {}", snippetId, e.getMessage());
+        }
+        deleteQuietly(snippetId);
+    }
+
+    private void deleteQuietly(UUID assetId) {
+        try {
+            assetService.deleteSnippet(assetId);
+        } catch (RuntimeException e) {
+            logger.warn("Could not delete temporary asset {}: {}", assetId, e.getMessage());
+        }
+    }
+
+    /**
+     * New or edited content must be linted for the list to show its real validity.
+     * A Redis failure must not undo a create/update that already succeeded: the
+     * snippet stays PENDING and is relinted on the next rule change.
+     */
+    private void enqueueLint(Snippet snippet, Jwt jwt) {
+        try {
+            ruleService.lintSnippet(snippet, jwt);
+        } catch (RuntimeException e) {
+            logger.warn("Could not enqueue lint for snippet {}: {}", snippet.getId(), e.getMessage());
+        }
+    }
+
+    /**
+     * US #5: snippets the user can access (author, shared with them, or both),
+     * filterable by name, language and validity, and sortable by any of those
+     * fields. Validity is the stored lint result (lintStatus), updated
+     * asynchronously by LintResultConsumer: listing never calls the engine.
+     */
     public PaginatedSnippets getFilteredSnippets(SnippetFilterDTO filterDTO, int page, int pageSize, Jwt jwt) {
-        List<UUID> uuids = getAllUuids(getOwnerId(jwt), filterDTO != null ? filterDTO.property() : Property.BOTH,
-                getToken(jwt));
+        SnippetFilterDTO filter = filterDTO != null
+                ? filterDTO
+                : new SnippetFilterDTO(null, null, null, null, null, Property.BOTH);
+        SnippetStatus compliance = parseCompliance(filter.compliance());
 
-        List<Snippet> snippets = repository.findAllById(uuids);
+        List<UUID> uuids = getAllUuids(getOwnerId(jwt), filter.property(), getToken(jwt));
+        Stream<Snippet> stream = repository.findAllById(uuids).stream();
 
-        if (filterDTO != null) {
-            if (filterDTO.name() != null && !filterDTO.name().isEmpty()) {
-                String nameFilter = filterDTO.name().toLowerCase();
-                snippets = snippets.stream()
-                        .filter(s -> s.getName() != null && s.getName().toLowerCase().contains(nameFilter)).toList();
-            }
-
-            if (filterDTO.language() != null && !filterDTO.language().isEmpty()) {
-                String languageFilter = filterDTO.language().toLowerCase();
-                snippets = snippets.stream()
-                        .filter(s -> s.getLanguage() != null && s.getLanguage().equalsIgnoreCase(languageFilter))
-                        .toList();
-            }
+        if (filter.name() != null && !filter.name().isBlank()) {
+            String nameFilter = filter.name().toLowerCase();
+            stream = stream.filter(s -> s.getName() != null && s.getName().toLowerCase().contains(nameFilter));
+        }
+        if (filter.language() != null && !filter.language().isBlank()) {
+            stream = stream.filter(s -> filter.language().equalsIgnoreCase(s.getLanguage()));
+        }
+        if (compliance != null) {
+            stream = stream.filter(s -> lintStatusOf(s) == compliance);
         }
 
-        if (filterDTO != null && filterDTO.sortBy() != null) {
-            Comparator<Snippet> comparator = switch (filterDTO.sortBy()) {
-                case LANGUAGE ->
-                    Comparator.comparing(Snippet::getLanguage, Comparator.nullsLast(String::compareToIgnoreCase));
-                case NAME -> Comparator.comparing(Snippet::getName, Comparator.nullsLast(String::compareToIgnoreCase));
-            };
+        List<Snippet> filtered = stream.sorted(comparatorFor(filter.sortBy(), filter.order())).toList();
 
-            if (filterDTO.order() == Order.DESC) {
-                comparator = comparator.reversed();
-            }
+        int total = filtered.size();
+        int safePageSize = Math.max(1, pageSize);
+        int from = Math.max(0, page) * safePageSize;
+        int to = Math.min(from + safePageSize, total);
+        List<Snippet> pageItems = from < total ? filtered.subList(from, to) : List.of();
 
-            snippets = snippets.stream().sorted(comparator).toList();
+        // Author and content mean one HTTP call each: only for the requested page.
+        List<SnippetListItemDTO> items = pageItems.stream()
+                .map(s -> new SnippetListItemDTO(s.getId(), s.getName(), s.getLanguage(), s.getVersion(),
+                        findUserBySnippetId(s.getId(), jwt), lintStatusOf(s),
+                        assetService.getSnippet(s.getId()).getBody()))
+                .toList();
+
+        return new PaginatedSnippets(page, safePageSize, total, items);
+    }
+
+    private static SnippetStatus lintStatusOf(Snippet snippet) {
+        return snippet.getLintStatus() == null ? SnippetStatus.PENDING : snippet.getLintStatus();
+    }
+
+    /** Accepts the backend status names and the valid/invalid aliases. */
+    static SnippetStatus parseCompliance(String compliance) {
+        if (compliance == null || compliance.isBlank()) {
+            return null;
         }
+        return switch (compliance.trim().toUpperCase()) {
+            case "PASSED", "VALID", "COMPILE" -> SnippetStatus.PASSED;
+            case "FAILED", "INVALID", "NOT COMPILE", "NOT_COMPILE" -> SnippetStatus.FAILED;
+            case "PENDING" -> SnippetStatus.PENDING;
+            case "TO_DO" -> SnippetStatus.TO_DO;
+            default ->
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid compliance filter: " + compliance);
+        };
+    }
 
-        boolean mustValidate = filterDTO != null && filterDTO.compliance() != null;
-
-        List<SnippetListItemDTO> result = new ArrayList<>();
-
-        for (Snippet snippet : snippets) {
-            SnippetStatus status = snippet.getLintStatus();
-
-            if (mustValidate || status == null) {
-                ValidationResult vr = ruleService.validateSnippet(
-                        new SimpleRunSnippet(snippet.getId(),
-                                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion()),
-                        jwt);
-                status = vr.valid() ? SnippetStatus.PASSED : SnippetStatus.FAILED;
-            }
-
-            if (filterDTO != null && filterDTO.compliance() != null
-                    && !SnippetStatus.valueOf(filterDTO.compliance()).equals(status)) {
-                continue;
-            }
-
-            result.add(new SnippetListItemDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(),
-                    snippet.getVersion(), findUserBySnippetId(snippet.getId(), jwt), status,
-                    assetService.getSnippet(snippet.getId()).getBody()));
+    static Comparator<Snippet> comparatorFor(SortBy sortBy, Order order) {
+        Comparator<String> text = Comparator.nullsLast(String::compareToIgnoreCase);
+        Comparator<Snippet> comparator = switch (sortBy == null ? SortBy.NAME : sortBy) {
+            case NAME -> Comparator.comparing(Snippet::getName, text);
+            case LANGUAGE -> Comparator.comparing(Snippet::getLanguage, text);
+            case COMPLIANCE -> Comparator.comparing(SnippetService::lintStatusOf);
+        };
+        if (order == Order.DESC) {
+            comparator = comparator.reversed();
         }
-
-        if (filterDTO != null) {
-            Comparator<SnippetListItemDTO> cmp = Comparator.comparing(s -> s.status().name());
-
-            if (filterDTO.order() == Order.DESC) {
-                cmp = cmp.reversed();
-            }
-
-            result = result.stream().sorted(cmp).toList();
-        }
-
-        int total = result.size();
-        int from = Math.max(0, page * pageSize);
-        int to = Math.min(from + pageSize, total);
-
-        List<SnippetListItemDTO> slice = from < total ? result.subList(from, to) : List.of();
-
-        return new PaginatedSnippets(page, pageSize, total, slice);
+        // Tie-break always by ascending name, so the order is stable between pages.
+        return comparator.thenComparing(Snippet::getName, text);
     }
     public String downloadSnippetContent(UUID snippetId) {
         try {
@@ -327,7 +392,8 @@ public class SnippetService {
         Snippet snippet = repository.findById(id).orElseThrow(() -> new RuntimeException("Snippet not found"));
         String content = assetService.getSnippet(snippet.getId()).getBody();
         return new SnippetDetailDTO(snippet.getId(), snippet.getName(), snippet.getDescription(), snippet.getLanguage(),
-                snippet.getVersion(), findUserBySnippetId(snippet.getId(), jwt), content);
+                snippet.getVersion(), findUserBySnippetId(snippet.getId(), jwt), content, lintStatusOf(snippet),
+                snippet.getLintViolations());
     }
 
     public ResponseEntity<String> saveSnippetContent(UUID snippetId, String content) {
@@ -344,7 +410,7 @@ public class SnippetService {
         }
         userPermissionService.createUser(shareDTO.userId(), shareDTO.action(), snippetId, getToken(jwt));
         return new SnippetResponseDTO(snippet.getId(), snippet.getName(), snippet.getLanguage(), snippet.getVersion(),
-                getOwnerId(jwt), "", "PASSED");
+                getOwnerId(jwt), "", "PASSED", null);
     }
 
     public String findUserBySnippetId(UUID snippetId, Jwt jwt) {
@@ -353,9 +419,43 @@ public class SnippetService {
     }
 
     public RunSnippetResponseDTO execute(UUID snippetId, Jwt jwt, List<String> inputs, Map<String, String> envs) {
+        requireReadAccess(snippetId, jwt);
         Snippet snippet = repository.findById(snippetId).orElseThrow(() -> new RuntimeException("Snippet not found"));
         return engineService.execute(new RunSnippetRequestDTO(snippetId,
                 SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), inputs, snippet.getVersion(), envs),
                 getToken(jwt)).getBody();
+    }
+
+    // ---- Interactive execution (US #10): the engine runs it, this service checks
+    // access ----
+
+    public ResponseEntity<StartInteractiveResponse> startInteractive(UUID snippetId, Jwt jwt,
+            Map<String, String> envs) {
+        requireReadAccess(snippetId, jwt);
+        Snippet snippet = repository.findById(snippetId)
+                .orElseThrow(() -> new NoSuchElementException("Snippet not found"));
+        return engineService.startInteractive(
+                new StartInteractiveRequest(snippetId, SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                        snippet.getVersion(), envs == null ? Map.of() : envs),
+                getToken(jwt));
+    }
+
+    /**
+     * The engine only returns sessions of the JWT's user, so no extra check is
+     * needed here.
+     */
+    public ResponseEntity<InteractiveEventsResponse> interactiveEvents(String sessionId, long from, Jwt jwt) {
+        return engineService.interactiveEvents(sessionId, from, getToken(jwt));
+    }
+
+    public ResponseEntity<Void> interactiveInput(String sessionId, InteractiveInputRequest input, Jwt jwt) {
+        return engineService.interactiveInput(sessionId, input, getToken(jwt));
+    }
+
+    private void requireReadAccess(UUID snippetId, Jwt jwt) {
+        if (!validateSnippet(getOwnerId(jwt), snippetId, AuthorizationActions.ALL, getToken(jwt))
+                && !validateSnippet(getOwnerId(jwt), snippetId, AuthorizationActions.READ, getToken(jwt))) {
+            throw new NoSuchElementException(HttpStatus.FORBIDDEN.toString());
+        }
     }
 }

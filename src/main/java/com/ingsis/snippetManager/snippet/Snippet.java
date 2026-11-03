@@ -8,6 +8,7 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
@@ -40,6 +41,13 @@ public class Snippet {
 
     @Enumerated(EnumType.STRING)
     private SnippetStatus lintStatus = SnippetStatus.PENDING;
+
+    // Lint rules the snippet broke in its last lint (US #6). Eager: it is read
+    // outside a transaction (open-in-view is disabled).
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "snippet_lint_violations", joinColumns = @JoinColumn(name = "snippet_id"))
+    @Column(name = "message", columnDefinition = "TEXT")
+    private List<String> lintViolations = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     private SnippetStatus formatStatus = SnippetStatus.TO_DO;
@@ -144,5 +152,16 @@ public class Snippet {
         });
 
         ts.setTestStatus(status);
+    }
+
+    public List<String> getLintViolations() {
+        return List.copyOf(lintViolations);
+    }
+
+    public void setLintViolations(List<String> violations) {
+        lintViolations.clear();
+        if (violations != null) {
+            lintViolations.addAll(violations);
+        }
     }
 }

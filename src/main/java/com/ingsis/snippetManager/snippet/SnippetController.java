@@ -1,5 +1,9 @@
 package com.ingsis.snippetManager.snippet;
 
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveEventsResponse;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveInputRequest;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveStartDTO;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveResponse;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.RunSnippetResponseDTO;
 import com.ingsis.snippetManager.intermediate.permissions.AuthorizationActions;
 import com.ingsis.snippetManager.snippet.dto.Converter;
@@ -52,8 +56,7 @@ public class SnippetController {
 
     private ResponseEntity<SnippetResponseDTO> createSnippetCommon(Snippet snippet, String content, Jwt jwt) {
         try {
-
-            return ResponseEntity.ok(snippetService.createSnippet(snippet, jwt, AuthorizationActions.ALL, content));
+            return toResponse(snippetService.createSnippet(snippet, jwt, AuthorizationActions.ALL, content));
         } catch (NoSuchElementException a) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e) {
@@ -63,12 +66,23 @@ public class SnippetController {
 
     private ResponseEntity<SnippetResponseDTO> updateSnippetCommon(UUID id, Snippet snippet, String content, Jwt jwt) {
         try {
-            return ResponseEntity.ok(snippetService.updateSnippet(id, jwt, snippet, content));
+            return toResponse(snippetService.updateSnippet(id, jwt, snippet, content));
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception a) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    /**
+     * A snippet rejected by the parser is not saved: 422 with the error (rule, line
+     * and column) in the body so the UI can show it (US #1-#4).
+     */
+    private static ResponseEntity<SnippetResponseDTO> toResponse(SnippetResponseDTO dto) {
+        if ("FAILED".equals(dto.status())) {
+            return ResponseEntity.unprocessableEntity().body(dto);
+        }
+        return ResponseEntity.ok(dto);
     }
 
     @PostMapping("/create/file")
@@ -164,6 +178,38 @@ public class SnippetController {
     @PostMapping("/{snippetId}/execute")
     public ResponseEntity<RunSnippetResponseDTO> executeSnippet(@AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID snippetId, @RequestBody ExecuteSnippetRequestDTO exec) {
-        return ResponseEntity.ok(snippetService.execute(snippetId, jwt, exec.inputs(), exec.envs()));
+        try {
+            return ResponseEntity.ok(snippetService.execute(snippetId, jwt, exec.inputs(), exec.envs()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * US #10: starts an interactive execution; readInput is answered through
+     * /input.
+     */
+    @PostMapping("/{snippetId}/interactive")
+    public ResponseEntity<StartInteractiveResponse> startInteractive(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID snippetId, @RequestBody(required = false) InteractiveStartDTO body) {
+        try {
+            return snippetService.startInteractive(snippetId, jwt, body == null ? null : body.envs());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /** Long polling (up to 20 s) of the events with seq >= from. */
+    @GetMapping("/interactive/{sessionId}/events")
+    public ResponseEntity<InteractiveEventsResponse> interactiveEvents(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable String sessionId, @RequestParam(defaultValue = "0") long from) {
+        return snippetService.interactiveEvents(sessionId, from, jwt);
+    }
+
+    @PostMapping("/interactive/{sessionId}/input")
+    public ResponseEntity<Void> interactiveInput(@AuthenticationPrincipal Jwt jwt, @PathVariable String sessionId,
+            @RequestBody InteractiveInputRequest body) {
+        return snippetService.interactiveInput(sessionId, body == null ? new InteractiveInputRequest("", null) : body,
+                jwt);
     }
 }

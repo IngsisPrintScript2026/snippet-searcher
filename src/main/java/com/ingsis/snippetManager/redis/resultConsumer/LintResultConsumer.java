@@ -43,6 +43,7 @@ public class LintResultConsumer extends RedisStreamConsumer<String> {
 
                 snippetRepository.findById(event.snippetId()).ifPresent(snippet -> {
                     snippet.setLintStatus(event.status());
+                    snippet.setLintViolations(event.violations());
                     snippetRepository.save(snippet);
                 });
 

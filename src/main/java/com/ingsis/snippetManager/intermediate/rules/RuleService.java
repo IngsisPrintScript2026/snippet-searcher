@@ -144,15 +144,25 @@ public class RuleService {
         for (UUID snippet : snippets) {
             Snippet snippetToLint = snippetRepo.findById(snippet)
                     .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
-            snippetToLint.setLintStatus(SnippetStatus.PENDING);
-            snippetRepo.save(snippetToLint);
-            List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.LINT);
-            LintSupportedRules lintRules = converter.convertToLintRules(rules);
-            LintRequestEvent event = new LintRequestEvent(getOwnerId(jwt), snippet,
-                    SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,
-                    snippetToLint.getVersion());
-            lintRequestProducer.publish(event);
+            lintSnippet(snippetToLint, jwt);
         }
+    }
+
+    /**
+     * Marks the snippet PENDING and enqueues its lint with the owner's rules. The
+     * result comes back through LintResultConsumer, which updates lintStatus (the
+     * validity shown in the list, US #5).
+     */
+    public void lintSnippet(Snippet snippetToLint, Jwt jwt) {
+        snippetToLint.setLintStatus(SnippetStatus.PENDING);
+        snippetToLint.setLintViolations(List.of());
+        snippetRepo.save(snippetToLint);
+        List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.LINT);
+        LintSupportedRules lintRules = converter.convertToLintRules(rules);
+        LintRequestEvent event = new LintRequestEvent(getOwnerId(jwt), snippetToLint.getId(),
+                SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,
+                snippetToLint.getVersion());
+        lintRequestProducer.publish(event);
     }
 
     public void runFormatRulesForUser(Jwt jwt) {
