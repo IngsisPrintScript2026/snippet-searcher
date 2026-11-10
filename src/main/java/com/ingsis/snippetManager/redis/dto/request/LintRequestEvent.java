@@ -4,6 +4,7 @@ import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.Supported
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.LintSupportedRules;
 import java.util.UUID;
 
-public record LintRequestEvent(String ownerId, UUID snippetId, SupportedLanguage language,
+/** eventId: id of the outbox row, used by the engine to deduplicate. */
+public record LintRequestEvent(UUID eventId, String ownerId, UUID snippetId, SupportedLanguage language,
         LintSupportedRules supportedRules, String version) {
 }

@@ -1,6 +1,7 @@
 package com.ingsis.snippetManager.redis.resultConsumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingsis.snippetManager.outbox.OutboxService;
 import com.ingsis.snippetManager.redis.dto.result.LintResultEvent;
 import com.ingsis.snippetManager.snippet.SnippetRepo;
 import jakarta.annotation.PreDestroy;
@@ -24,14 +25,16 @@ public class LintResultConsumer extends RedisStreamConsumer<String> {
     private static final Logger logger = LoggerFactory.getLogger(LintResultConsumer.class);
     private final ObjectMapper objectMapper;
     private final SnippetRepo snippetRepository;
+    private final OutboxService outboxService;
     private final ExecutorService executor = Executors.newFixedThreadPool(10);
 
     public LintResultConsumer(@Value("${redis.streams.lintResult}") String streamName,
             @Value("${redis.groups.lint}") String groupName, StringRedisTemplate redisTemplate,
-            ObjectMapper objectMapper, SnippetRepo snippetRepository) {
+            ObjectMapper objectMapper, SnippetRepo snippetRepository, OutboxService outboxService) {
         super(streamName, groupName, redisTemplate);
         this.objectMapper = objectMapper;
         this.snippetRepository = snippetRepository;
+        this.outboxService = outboxService;
     }
 
     @Override
@@ -41,6 +44,11 @@ public class LintResultConsumer extends RedisStreamConsumer<String> {
                 LintResultEvent event = objectMapper.readValue(record.getValue(), LintResultEvent.class);
                 logger.info("Received LintResultEvent for Snippet({}) - Status: {}", event.snippetId(), event.status());
 
+                if (!outboxService.complete(event.eventId())) {
+                    logger.info("Ignoring stale LintResultEvent {} for Snippet({})", event.eventId(),
+                            event.snippetId());
+                    return;
+                }
                 snippetRepository.findById(event.snippetId()).ifPresent(snippet -> {
                     snippet.setLintStatus(event.status());
                     snippet.setLintViolations(event.violations());

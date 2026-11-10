@@ -17,11 +17,11 @@ import com.ingsis.snippetManager.intermediate.rules.model.UserRule;
 import com.ingsis.snippetManager.intermediate.rules.model.dto.UpdateRuleDTO;
 import com.ingsis.snippetManager.intermediate.rules.repositories.RuleRepository;
 import com.ingsis.snippetManager.intermediate.rules.repositories.UserRuleRepository;
+import com.ingsis.snippetManager.outbox.OutboxService;
+import com.ingsis.snippetManager.outbox.OutboxType;
 import com.ingsis.snippetManager.redis.dto.request.FormatRequestEvent;
 import com.ingsis.snippetManager.redis.dto.request.LintRequestEvent;
 import com.ingsis.snippetManager.redis.dto.status.SnippetStatus;
-import com.ingsis.snippetManager.redis.requestProducer.FormatRequestProducer;
-import com.ingsis.snippetManager.redis.requestProducer.LintRequestProducer;
 import com.ingsis.snippetManager.snippet.Snippet;
 import com.ingsis.snippetManager.snippet.SnippetRepo;
 import com.ingsis.snippetManager.snippet.dto.Converter;
@@ -43,8 +43,7 @@ public class RuleService {
     private static final Logger logger = LoggerFactory.getLogger(RuleService.class);
     private final RuleRepository ruleRepository;
     private final UserRuleRepository userRuleRepository;
-    private final LintRequestProducer lintRequestProducer;
-    private final FormatRequestProducer formatRequestProducer;
+    private final OutboxService outboxService;
     private final Converter converter;
     private final EngineService engineService;
     private final SnippetRepo snippetRepo;
@@ -53,13 +52,12 @@ public class RuleService {
     private final AssetService assetService;
 
     public RuleService(RuleRepository ruleRepository, UserRuleRepository userRuleRepository,
-            LintRequestProducer lintRequestProducer, FormatRequestProducer formatRequestProducer, Converter converter,
-            EngineService engineService, SnippetRepo snippetRepo, UserPermissionService userPermissionService,
-            SnippetFormattedInterface snippetFormattedInterface, AssetService assetService) {
+            OutboxService outboxService, Converter converter, EngineService engineService, SnippetRepo snippetRepo,
+            UserPermissionService userPermissionService, SnippetFormattedInterface snippetFormattedInterface,
+            AssetService assetService) {
         this.ruleRepository = ruleRepository;
         this.userRuleRepository = userRuleRepository;
-        this.lintRequestProducer = lintRequestProducer;
-        this.formatRequestProducer = formatRequestProducer;
+        this.outboxService = outboxService;
         this.converter = converter;
         this.engineService = engineService;
         this.snippetRepo = snippetRepo;
@@ -149,9 +147,10 @@ public class RuleService {
     }
 
     /**
-     * Marks the snippet PENDING and enqueues its lint with the owner's rules. The
-     * result comes back through LintResultConsumer, which updates lintStatus (the
-     * validity shown in the list, US #5).
+     * Marks the snippet PENDING and stores its lint request (with the owner's
+     * rules) in the outbox; the relay publishes it. The result comes back through
+     * LintResultConsumer, which updates lintStatus (the validity shown in the list,
+     * US #5).
      */
     public void lintSnippet(Snippet snippetToLint, Jwt jwt) {
         snippetToLint.setLintStatus(SnippetStatus.PENDING);
@@ -159,10 +158,11 @@ public class RuleService {
         snippetRepo.save(snippetToLint);
         List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.LINT);
         LintSupportedRules lintRules = converter.convertToLintRules(rules);
-        LintRequestEvent event = new LintRequestEvent(getOwnerId(jwt), snippetToLint.getId(),
-                SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,
-                snippetToLint.getVersion());
-        lintRequestProducer.publish(event);
+        String ownerId = getOwnerId(jwt);
+        outboxService.enqueue(OutboxType.LINT, snippetToLint.getId(), ownerId,
+                eventId -> new LintRequestEvent(eventId, ownerId, snippetToLint.getId(),
+                        SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,
+                        snippetToLint.getVersion()));
     }
 
     public void runFormatRulesForUser(Jwt jwt) {
@@ -175,16 +175,17 @@ public class RuleService {
             snippetRepo.save(snippetToFormat);
             List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.FORMATTING);
             FormatterSupportedRules formatRules = converter.convertToFormatterRules(rules);
-            UUID formatId = snippetFormattedInterface.findById(snippet).map(SnippetFormatted::getFormattedSnippetId)
-                    .orElseGet(() -> {
+            UUID formatId = snippetFormattedInterface.findByOriginalSnippetId(snippet)
+                    .map(SnippetFormatted::getFormattedSnippetId).orElseGet(() -> {
                         UUID newFormatId = UUID.randomUUID();
                         snippetFormattedInterface.save(new SnippetFormatted(snippet, newFormatId));
                         return newFormatId;
                     });
-            FormatRequestEvent event = new FormatRequestEvent(getOwnerId(jwt), snippet, formatId,
-                    SupportedLanguage.valueOf(snippetToFormat.getLanguage().toUpperCase()),
-                    snippetToFormat.getVersion(), formatRules);
-            formatRequestProducer.publish(event);
+            String ownerId = getOwnerId(jwt);
+            outboxService.enqueue(OutboxType.FORMAT, snippet, ownerId,
+                    eventId -> new FormatRequestEvent(eventId, ownerId, snippet, formatId,
+                            SupportedLanguage.valueOf(snippetToFormat.getLanguage().toUpperCase()),
+                            snippetToFormat.getVersion(), formatRules));
         }
     }
 

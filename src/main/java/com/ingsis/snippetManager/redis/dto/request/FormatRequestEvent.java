@@ -4,6 +4,7 @@ import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.Supported
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.FormatterSupportedRules;
 import java.util.UUID;
 
-public record FormatRequestEvent(String ownerId, UUID snippetId, UUID formatId, SupportedLanguage language,
-        String version, FormatterSupportedRules rules) {
+/** eventId: id of the outbox row, used by the engine to deduplicate. */
+public record FormatRequestEvent(UUID eventId, String ownerId, UUID snippetId, UUID formatId,
+        SupportedLanguage language, String version, FormatterSupportedRules rules) {
 }

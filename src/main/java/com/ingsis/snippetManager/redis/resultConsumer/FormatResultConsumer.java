@@ -1,6 +1,7 @@
 package com.ingsis.snippetManager.redis.resultConsumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingsis.snippetManager.outbox.OutboxService;
 import com.ingsis.snippetManager.redis.dto.result.FormatResultEvent;
 import com.ingsis.snippetManager.snippet.SnippetRepo;
 import jakarta.annotation.PreDestroy;
@@ -24,14 +25,16 @@ public class FormatResultConsumer extends RedisStreamConsumer<String> {
     private static final Logger logger = LoggerFactory.getLogger(FormatResultConsumer.class);
     private final ObjectMapper objectMapper;
     private final SnippetRepo snippetRepository;
+    private final OutboxService outboxService;
     private final ExecutorService executor = Executors.newFixedThreadPool(10);
 
     public FormatResultConsumer(@Value("${redis.streams.formatResult}") String streamName,
             @Value("${redis.groups.format}") String groupName, StringRedisTemplate redisTemplate,
-            ObjectMapper objectMapper, SnippetRepo snippetRepository) {
+            ObjectMapper objectMapper, SnippetRepo snippetRepository, OutboxService outboxService) {
         super(streamName, groupName, redisTemplate);
         this.objectMapper = objectMapper;
         this.snippetRepository = snippetRepository;
+        this.outboxService = outboxService;
     }
 
     @Override
@@ -41,6 +44,10 @@ public class FormatResultConsumer extends RedisStreamConsumer<String> {
                 FormatResultEvent event = objectMapper.readValue(record.getValue(), FormatResultEvent.class);
                 logger.info("Received format result for Snippet({}) - Status: {}", event.snippetId(), event.status());
 
+                if (!outboxService.complete(event.eventId())) {
+                    logger.info("Ignoring stale format result {} for Snippet({})", event.eventId(), event.snippetId());
+                    return;
+                }
                 snippetRepository.findById(event.snippetId()).ifPresent(snippet -> {
                     snippet.setFormatStatus(event.status());
                     snippetRepository.save(snippet);
