@@ -16,9 +16,11 @@ import com.ingsis.snippetManager.intermediate.test.repos.TestCaseExpectedOutputR
 import com.ingsis.snippetManager.intermediate.test.repos.TestCasesInputRepository;
 import com.ingsis.snippetManager.intermediate.test.repos.TestRepo;
 import com.ingsis.snippetManager.redis.dto.request.TestRequestEvent;
+import com.ingsis.snippetManager.redis.dto.status.SnippetStatus;
 import com.ingsis.snippetManager.redis.requestProducer.TestRequestProducer;
 import com.ingsis.snippetManager.snippet.Snippet;
 import com.ingsis.snippetManager.snippet.SnippetRepo;
+import com.ingsis.snippetManager.snippet.TestStatus;
 import com.ingsis.snippetManager.snippet.dto.testing.GetTestDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.TestDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.TestToRunDTO;
@@ -149,18 +151,28 @@ public class TestingService {
         return "Successful";
     }
 
+    /** Each test comes with the result of its last automatic run (US #16). */
     public List<GetTestDTO> getTestsBySnippetId(UUID snippetId) {
         List<TestSnippets> tests = testRepo.findAllBySnippetId(snippetId);
-        return tests.stream().map(this::convertToGetDTO).toList();
+        Map<UUID, SnippetStatus> lastResults = snippetRepo.findByIdWithTestStatus(snippetId)
+                .map(snippet -> snippet.getTestStatusList().stream()
+                        .collect(Collectors.toMap(TestStatus::getTestId, TestStatus::getTestStatus, (a, b) -> b)))
+                .orElse(Map.of());
+        return tests.stream().map(test -> convertToGetDTO(test, lastResults.get(test.getId()))).toList();
     }
 
     public GetTestDTO convertToGetDTO(TestSnippets updated) {
+        return convertToGetDTO(updated, null);
+    }
+
+    private GetTestDTO convertToGetDTO(TestSnippets updated, SnippetStatus status) {
         List<String> inputs = updated.getInputs().stream().map(TestCasesInput::getInputUrl).toList();
         List<String> outputs = updated.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput).toList();
         Map<String, String> envs = updated.getEnvs() == null
                 ? Map.of()
                 : updated.getEnvs().stream().collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
-        return new GetTestDTO(updated.getId(), updated.getSnippetId(), updated.getName(), inputs, outputs, envs);
+        return new GetTestDTO(updated.getId(), updated.getSnippetId(), updated.getName(), inputs, outputs, envs,
+                status);
     }
 
     @Transactional
@@ -233,6 +245,15 @@ public class TestingService {
 
     @Transactional
     public void runAllTestsForSnippet(UUID snippetId, Jwt jwt) {
+        runAllTestsForSnippet(snippetId, getOwnerId(jwt));
+    }
+
+    /**
+     * US #16: every test of the snippet is sent to the engine and stays PENDING
+     * until its result comes back (TestResultConsumer).
+     */
+    @Transactional
+    public void runAllTestsForSnippet(UUID snippetId, String ownerId) {
         List<TestSnippets> testCases = testRepo.findAllBySnippetId(snippetId);
         Snippet snippet = snippetRepo.findById(snippetId).orElseThrow(() -> new RuntimeException("Snippet not found"));
         if (testCases.isEmpty()) {
@@ -243,11 +264,13 @@ public class TestingService {
             List<String> expected = test.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput).toList();
             Map<String, String> envs = test.getEnvs().stream()
                     .collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
-            TestRequestEvent event = new TestRequestEvent(getOwnerId(jwt), test.getId(), snippetId,
+            snippet.addOrUpdateTestStatus(test.getId(), SnippetStatus.PENDING);
+            TestRequestEvent event = new TestRequestEvent(ownerId, test.getId(), snippetId,
                     SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion(), inputs,
                     expected, envs);
             logger.info("Publishing test execution request for testId {} and snippetId {}", test.getId(), snippetId);
             testRequestProducer.publish(event);
         }
+        snippetRepo.save(snippet);
     }
 }

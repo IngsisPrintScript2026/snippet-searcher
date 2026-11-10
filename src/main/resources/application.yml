@@ -90,6 +90,11 @@ outbox:
   retry-after-seconds: ${OUTBOX_RETRY_AFTER_SECONDS:60}
   max-attempts: ${OUTBOX_MAX_ATTEMPTS:5}
 
+# Revalidation of every snippet when the engine runs a new parser version
+parser:
+  version-key: ${PARSER_VERSION_KEY:printscript:parser-version}
+  check-delay-ms: ${PARSER_CHECK_DELAY_MS:60000}
+
 bucket:
   url: ${BUCKET_URL}
 

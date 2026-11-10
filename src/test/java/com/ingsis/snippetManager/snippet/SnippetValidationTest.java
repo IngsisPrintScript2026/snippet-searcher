@@ -107,7 +107,7 @@ class SnippetValidationTest {
         assertEquals(PARSER_ERROR, response.error());
         assertEquals("1.0", stored.getVersion());
         verify(repository, never()).save(any());
-        verify(testingService, never()).runAllTestsForSnippet(any(), any());
+        verify(testingService, never()).runAllTestsForSnippet(any(), any(Jwt.class));
     }
 
     @Test

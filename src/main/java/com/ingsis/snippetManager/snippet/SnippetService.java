@@ -122,6 +122,7 @@ public class SnippetService {
                 rollbackCreate(jwt, snippet.getId());
                 return response(snippet, getOwnerId(jwt), content, FAILED, validationError(result));
             }
+            snippet.setOwnerId(getOwnerId(jwt));
             repository.save(snippet);
             enqueueLint(snippet, jwt);
             return response(snippet, getOwnerId(jwt), content, PENDING, null);

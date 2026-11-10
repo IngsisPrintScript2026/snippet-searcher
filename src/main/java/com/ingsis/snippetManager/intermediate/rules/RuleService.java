@@ -153,12 +153,22 @@ public class RuleService {
      * US #5).
      */
     public void lintSnippet(Snippet snippetToLint, Jwt jwt) {
+        // Only the owner triggers a lint (create, update or a rule change of theirs).
+        lintSnippet(snippetToLint, getOwnerId(jwt));
+    }
+
+    /**
+     * Same as above for the background jobs, which know the owner but have no JWT.
+     */
+    public void lintSnippet(Snippet snippetToLint, String ownerId) {
+        if (snippetToLint.getOwnerId() == null) {
+            snippetToLint.setOwnerId(ownerId);
+        }
         snippetToLint.setLintStatus(SnippetStatus.PENDING);
         snippetToLint.setLintViolations(List.of());
         snippetRepo.save(snippetToLint);
-        List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.LINT);
+        List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.LINT);
         LintSupportedRules lintRules = converter.convertToLintRules(rules);
-        String ownerId = getOwnerId(jwt);
         outboxService.enqueue(OutboxType.LINT, snippetToLint.getId(), ownerId,
                 eventId -> new LintRequestEvent(eventId, ownerId, snippetToLint.getId(),
                         SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,

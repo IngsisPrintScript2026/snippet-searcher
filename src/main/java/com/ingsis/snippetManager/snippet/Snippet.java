@@ -31,6 +31,11 @@ public class Snippet {
     private String language;
     private String version;
 
+    // Author of the snippet. Kept here (besides the permission service) so the
+    // background jobs, which have no JWT, know whose lint rules apply. Null for
+    // snippets created before this column existed.
+    private String ownerId;
+
     @ElementCollection
     @CollectionTable(name = "snippet_tests", joinColumns = @JoinColumn(name = "snippet_id"))
     @Column(name = "test_id")
@@ -92,6 +97,14 @@ public class Snippet {
 
     public List<UUID> getTestId() {
         return testId;
+    }
+
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(String ownerId) {
+        this.ownerId = ownerId;
     }
 
     public SnippetStatus getLintStatus() {
