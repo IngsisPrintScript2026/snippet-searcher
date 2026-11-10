@@ -110,6 +110,7 @@ public class TestingService {
                 .orElseThrow(() -> new EntityNotFoundException("Test not found"));
         existing.getInputs().clear();
         existing.getExpectedOutputs().clear();
+        existing.getEnvs().clear();
         for (String input : dto.inputs()) {
             existing.getInputs().add(new TestCasesInput(UUID.randomUUID(), input, existing));
         }
@@ -144,7 +145,7 @@ public class TestingService {
                 .orElseThrow(() -> new EntityNotFoundException("Snippet not found"));
 
         snippet.getTestStatusList().clear();
-        testRepo.deleteById(snippetId);
+        testRepo.deleteAll(testRepo.findAllBySnippetId(snippetId));
         return "Successful";
     }
 

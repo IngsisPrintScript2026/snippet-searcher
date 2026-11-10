@@ -16,6 +16,6 @@ jobs:
     with:
       java-version: "21"
       environment: "production"
-      service_name: "snippet"
+      service_name: "snippet-service"
       image_route: "ghcr.io/ingsisprintscript2026/snippet-service:prod"
     secrets: inherit
