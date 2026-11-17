@@ -1,10 +1,26 @@
 package com.ingsis.snippetManager.intermediate.engine.supportedRules;
 
-import org.springframework.web.bind.annotation.RequestAttribute;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-public record FormatterSupportedRules(@RequestAttribute(required = false) boolean hasPostAscriptionSpace,
-        @RequestAttribute(required = false) boolean hasPreAscriptionSpace,
-        @RequestAttribute(required = false) int indentationInsideConditionals,
-        @RequestAttribute(required = false) boolean isAssignationSpaced,
-        @RequestAttribute(required = false) int printlnSeparationLines) {
+/**
+ * The active formatting rules of a user, keyed with PrintScript's own config
+ * keys (see RuleCatalog). Serialized as that plain JSON object: the engine
+ * hands it to PrintScript untouched.
+ */
+public record FormatterSupportedRules(Map<String, Object> config) {
+
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public FormatterSupportedRules {
+        config = config == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(config));
+    }
+
+    @JsonValue
+    @Override
+    public Map<String, Object> config() {
+        return config;
+    }
 }

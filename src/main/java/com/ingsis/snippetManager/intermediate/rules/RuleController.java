@@ -2,12 +2,17 @@ package com.ingsis.snippetManager.intermediate.rules;
 
 import com.ingsis.snippetManager.intermediate.engine.dto.response.ValidationResult;
 import com.ingsis.snippetManager.intermediate.rules.model.Rule;
+import com.ingsis.snippetManager.intermediate.rules.model.RuleCatalog;
+import com.ingsis.snippetManager.intermediate.rules.model.RuleDefinition;
 import com.ingsis.snippetManager.intermediate.rules.model.RuleType;
 import com.ingsis.snippetManager.intermediate.rules.model.UserRule;
+import com.ingsis.snippetManager.intermediate.rules.model.dto.RuleView;
 import com.ingsis.snippetManager.intermediate.rules.model.dto.UpdateRuleDTO;
 import com.ingsis.snippetManager.redis.dto.status.SnippetStatus;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -37,10 +42,21 @@ public class RuleController {
         return ResponseEntity.ok("Default rules initialized");
     }
     @PostMapping
-    public ResponseEntity<Rule> createRule(@RequestParam String name, @RequestParam String value,
+    public ResponseEntity<?> createRule(@RequestParam String name, @RequestParam String value,
             @RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
-        Rule rule = ruleService.createRule(name, value, jwt, type);
-        return ResponseEntity.ok(rule);
+        try {
+            return ResponseEntity.ok(RuleService.toView(ruleService.createRule(name, value, jwt, type)));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    /** Every rule PrintScript supports for the type, with its kind and default. */
+    @GetMapping("/catalog")
+    public ResponseEntity<List<RuleDefinition>> getCatalog(@RequestParam RuleType type) {
+        return ResponseEntity.ok(RuleCatalog.of(type));
     }
 
     @PutMapping("/{ruleId}")
@@ -52,7 +68,15 @@ public class RuleController {
 
     @DeleteMapping("/{ruleId}")
     public ResponseEntity<String> deleteRule(@PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(ruleService.deleteRule(ruleId));
+        try {
+            return ResponseEntity.ok(ruleService.deleteRule(ruleId, jwt));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.notFound().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @PostMapping("/{ruleId}/assign")
@@ -68,16 +92,18 @@ public class RuleController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Rule>> getRules(@RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
-        List<Rule> rules = ruleService.getRulesForUser(jwt, type);
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<List<RuleView>> getRules(@RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(ruleService.getRulesForUser(jwt, type));
     }
 
     @PutMapping("/update")
     public ResponseEntity<List<Rule>> updateUserRule(@RequestBody List<UpdateRuleDTO> newValue,
             @AuthenticationPrincipal Jwt jwt) {
-        List<Rule> updated = ruleService.updateUserRule(jwt, newValue);
-        return ResponseEntity.ok(updated);
+        try {
+            return ResponseEntity.ok(ruleService.updateUserRule(jwt, newValue));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     @GetMapping("/format")

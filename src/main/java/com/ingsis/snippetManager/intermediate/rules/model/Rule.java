@@ -28,6 +28,10 @@ public class Rule {
     @Column(nullable = false)
     private RuleType type;
 
+    /** Only active rules are sent to PrintScript. Existing rows start inactive. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean active;
+
     public Rule() {
     }
 
@@ -64,5 +68,13 @@ public class Rule {
 
     public void setType(RuleType type) {
         this.type = type;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }

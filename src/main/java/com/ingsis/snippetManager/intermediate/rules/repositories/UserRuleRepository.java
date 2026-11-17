@@ -15,11 +15,11 @@ public interface UserRuleRepository extends JpaRepository<UserRule, UUID> {
 
     @Modifying
     @Query("DELETE FROM UserRule ur WHERE ur.ruleId = :ruleId")
-    String deleteAllByRuleId(UUID ruleId);
+    int deleteAllByRuleId(UUID ruleId);
 
     @Modifying
     @Query("DELETE FROM UserRule ur WHERE ur.userId = :userId AND ur.ruleId = :ruleId")
-    String deleteByUserIdAndRuleId(String userId, UUID ruleId);
+    int deleteByUserIdAndRuleId(String userId, UUID ruleId);
 
     @Query("SELECT ur.ruleId FROM UserRule ur WHERE ur.userId = :userId AND ur.type = :type")
     List<UUID> findRuleIdsByUserIdAndType(String userId, RuleType type);
