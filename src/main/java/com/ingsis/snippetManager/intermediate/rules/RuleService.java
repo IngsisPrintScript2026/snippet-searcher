@@ -326,8 +326,8 @@ public class RuleService {
 
         FormatterSupportedRules formatterRules = converter.convertToFormatterRules(rules);
 
-        UUID formatId = snippetFormattedInterface.findByOriginalSnippetId(snippetId)
-                .map(SnippetFormatted::getFormattedSnippetId).orElse(UUID.randomUUID());
+        Optional<SnippetFormatted> existing = snippetFormattedInterface.findByOriginalSnippetId(snippetId);
+        UUID formatId = existing.map(SnippetFormatted::getFormattedSnippetId).orElseGet(UUID::randomUUID);
 
         assetService.saveOriginalSnippet(snippetId, formatId);
 
@@ -340,7 +340,9 @@ public class RuleService {
             return SnippetStatus.FAILED;
         }
 
-        snippetFormattedInterface.save(new SnippetFormatted(snippetId, formatId));
+        if (existing.isEmpty()) {
+            snippetFormattedInterface.save(new SnippetFormatted(snippetId, formatId));
+        }
 
         return SnippetStatus.PASSED;
     }

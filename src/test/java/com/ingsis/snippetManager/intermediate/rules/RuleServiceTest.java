@@ -13,19 +13,29 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ingsis.snippetManager.intermediate.azureStorageConfig.AssetService;
+import com.ingsis.snippetManager.intermediate.engine.EngineService;
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.FormatterSupportedRules;
 import com.ingsis.snippetManager.intermediate.rules.model.Rule;
 import com.ingsis.snippetManager.intermediate.rules.model.RuleCatalog;
 import com.ingsis.snippetManager.intermediate.rules.model.RuleType;
 import com.ingsis.snippetManager.intermediate.rules.repositories.RuleRepository;
 import com.ingsis.snippetManager.intermediate.rules.repositories.UserRuleRepository;
+import com.ingsis.snippetManager.snippet.Snippet;
+import com.ingsis.snippetManager.snippet.SnippetRepo;
 import com.ingsis.snippetManager.snippet.dto.Converter;
+import com.ingsis.snippetManager.snippet.formatted.SnippetFormatted;
+import com.ingsis.snippetManager.snippet.formatted.SnippetFormattedInterface;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
@@ -132,5 +142,28 @@ class RuleServiceTest {
                 config.config());
         assertEquals("{\"enforce-spacing-around-equals\":true,\"indent-inside-if\":2,\"indent-size\":8}",
                 new ObjectMapper().writeValueAsString(config));
+    }
+
+    @Test
+    void formattingTheSameSnippetTwiceKeepsASingleFormattedCopy() {
+        SnippetRepo snippets = mock(SnippetRepo.class);
+        EngineService engine = mock(EngineService.class);
+        SnippetFormattedInterface formatted = mock(SnippetFormattedInterface.class);
+        RuleService formatter = new RuleService(ruleRepository, userRuleRepository, null, new Converter(), engine,
+                snippets, null, formatted, mock(AssetService.class));
+        UUID snippetId = UUID.randomUUID();
+        when(snippets.findById(snippetId)).thenReturn(Optional.of(new Snippet("s", "", "printscript", "1.0")));
+        when(engine.format(any(), anyString())).thenReturn(ResponseEntity.ok(UUID.randomUUID()));
+        AtomicReference<SnippetFormatted> stored = new AtomicReference<>();
+        when(formatted.findByOriginalSnippetId(snippetId)).thenAnswer(i -> Optional.ofNullable(stored.get()));
+        when(formatted.save(any())).thenAnswer(i -> {
+            stored.set(i.getArgument(0));
+            return i.getArgument(0);
+        });
+
+        formatter.formatSnippet(snippetId, jwt());
+        formatter.formatSnippet(snippetId, jwt());
+
+        verify(formatted, org.mockito.Mockito.times(1)).save(any());
     }
 }
