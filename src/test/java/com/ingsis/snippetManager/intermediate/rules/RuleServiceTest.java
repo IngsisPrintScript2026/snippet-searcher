@@ -112,6 +112,9 @@ class RuleServiceTest {
                 () -> service.createRule("identifier_format", "kebab case", jwt(), RuleType.LINT));
         assertThrows(IllegalArgumentException.class,
                 () -> service.createRule("indent-inside-if", "mucho", jwt(), RuleType.FORMATTING));
+        // The consigna allows 0, 1 or 2 line breaks around println.
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createRule("line-breaks-before-println", "3", jwt(), RuleType.FORMATTING));
         verify(ruleRepository, never()).save(any());
     }
 
