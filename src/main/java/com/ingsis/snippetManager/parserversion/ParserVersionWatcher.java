@@ -9,8 +9,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads the parser version the engine announces in Redis and triggers the
- * revalidation when it changes.
+ * Reads the parser version the engine announces in Redis and triggers the revalidation when it
+ * changes.
  */
 @Component
 @Profile("!test")
@@ -25,7 +25,9 @@ public class ParserVersionWatcher {
     private final ParserRevalidationService revalidation;
     private final String versionKey;
 
-    public ParserVersionWatcher(StringRedisTemplate redis, ParserRevalidationService revalidation,
+    public ParserVersionWatcher(
+            StringRedisTemplate redis,
+            ParserRevalidationService revalidation,
             @Value("${parser.version-key:printscript:parser-version}") String versionKey) {
         this.redis = redis;
         this.revalidation = revalidation;

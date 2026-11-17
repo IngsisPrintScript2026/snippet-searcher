@@ -11,16 +11,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A request to the engine stored in the same database (and transaction) as the
- * change that caused it. The id travels in the event as {@code eventId}, so the
- * engine can deduplicate it and the result can be matched back to this row.
+ * A request to the engine stored in the same database (and transaction) as the change that caused
+ * it. The id travels in the event as {@code eventId}, so the engine can deduplicate it and the
+ * result can be matched back to this row.
  */
 @Entity
 @Table(name = "outbox_event", indexes = @Index(name = "idx_outbox_status", columnList = "status"))
 public class OutboxEvent {
 
-    @Id
-    private UUID id;
+    @Id private UUID id;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -50,10 +49,15 @@ public class OutboxEvent {
     @Column(columnDefinition = "TEXT")
     private String lastError;
 
-    public OutboxEvent() {
-    }
+    public OutboxEvent() {}
 
-    public OutboxEvent(UUID id, OutboxType type, UUID snippetId, String ownerId, String payload, Instant createdAt) {
+    public OutboxEvent(
+            UUID id,
+            OutboxType type,
+            UUID snippetId,
+            String ownerId,
+            String payload,
+            Instant createdAt) {
         this.id = id;
         this.type = type;
         this.snippetId = snippetId;

@@ -28,30 +28,44 @@ public class UserPermissionService {
         this.authorizationServiceUrl = authServiceUrl;
     }
 
-    public ResponseEntity<String> createUser(String userId, AuthorizationActions userAction, UUID snippetId,
-            String token) {
+    private static <T> HttpEntity<T> json(T body, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        return new HttpEntity<>(body, headers);
+    }
+
+    public ResponseEntity<String> createUser(
+            String userId, AuthorizationActions userAction, UUID snippetId, String token) {
         try {
-            AuthorizationActions action = AuthorizationActions.valueOf(userAction.name());
-            CreatePermission createPermission = new CreatePermission(userId, snippetId, action);
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(token);
-
-            HttpEntity<CreatePermission> request = new HttpEntity<>(createPermission, headers);
-            ResponseEntity<String> response = restTemplate.postForEntity(authorizationServiceUrl + "/permissions",
-                    request, String.class);
-
-            return ResponseEntity.ok(response.getBody());
-        } catch (HttpClientErrorException e) {
-            logger.error("Error creating user permission: {} - Status: {} in the URL: {}", e.getMessage(),
-                    e.getStatusCode(), authorizationServiceUrl + "/permissions");
-            return ResponseEntity.status(e.getStatusCode()).body(e.getResponseBodyAsString());
+            CreatePermission permission =
+                    new CreatePermission(
+                            userId, snippetId, AuthorizationActions.valueOf(userAction.name()));
+            return ResponseEntity.ok(
+                    restTemplate
+                            .postForEntity(
+                                    authorizationServiceUrl + "/permissions",
+                                    json(permission, token),
+                                    String.class)
+                            .getBody());
         } catch (Exception e) {
-            logger.error("Error creating user permission: {} in the URL: {}", e.getMessage(),
-                    authorizationServiceUrl + "/permissions");
-            return ResponseEntity.internalServerError().body(e.getMessage());
+            return permissionError("creating user permission", e);
         }
+    }
+
+    private ResponseEntity<String> permissionError(String what, Exception e) {
+        String url = authorizationServiceUrl + "/permissions";
+        if (e instanceof HttpClientErrorException http) {
+            logger.error(
+                    "Error {}: {} - Status {} - URL {}",
+                    what,
+                    e.getMessage(),
+                    http.getStatusCode(),
+                    url);
+            return ResponseEntity.status(http.getStatusCode()).body(http.getResponseBodyAsString());
+        }
+        logger.error("Error {}: {} - URL {}", what, e.getMessage(), url);
+        return ResponseEntity.internalServerError().body(e.getMessage());
     }
 
     public List<UUID> getUserSnippets(String userId, AuthorizationActions action, String token) {
@@ -64,10 +78,12 @@ public class UserPermissionService {
 
             HttpEntity<FilterDTO> request = new HttpEntity<>(permissionDTO, headers);
 
-            ResponseEntity<List<UUID>> response = restTemplate.exchange(
-                    authorizationServiceUrl + "/permissions/getSnippets?userId=" + userId, HttpMethod.POST, request,
-                    new ParameterizedTypeReference<List<UUID>>() {
-                    });
+            ResponseEntity<List<UUID>> response =
+                    restTemplate.exchange(
+                            authorizationServiceUrl + "/permissions/getSnippets?userId=" + userId,
+                            HttpMethod.POST,
+                            request,
+                            new ParameterizedTypeReference<List<UUID>>() {});
 
             return response.getBody();
         } catch (Exception e) {
@@ -75,10 +91,12 @@ public class UserPermissionService {
         }
     }
 
-    public boolean updateUserAuthorization(String userId, AuthorizationActions action, UUID snippetId, String token) {
+    public boolean updateUserAuthorization(
+            String userId, AuthorizationActions action, UUID snippetId, String token) {
         try {
-            CreatePermission updatePermission = new CreatePermission(userId, snippetId,
-                    AuthorizationActions.valueOf(action.name()));
+            CreatePermission updatePermission =
+                    new CreatePermission(
+                            userId, snippetId, AuthorizationActions.valueOf(action.name()));
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
@@ -86,8 +104,9 @@ public class UserPermissionService {
 
             HttpEntity<CreatePermission> request = new HttpEntity<>(updatePermission, headers);
 
-            ResponseEntity<String> response = restTemplate
-                    .postForEntity(authorizationServiceUrl + "/permissions/update", request, String.class);
+            ResponseEntity<String> response =
+                    restTemplate.postForEntity(
+                            authorizationServiceUrl + "/permissions/update", request, String.class);
 
             return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
@@ -95,7 +114,8 @@ public class UserPermissionService {
         }
     }
 
-    public ResponseEntity<String> deleteUserAuthorization(String userId, UUID snippetId, String token) {
+    public ResponseEntity<String> deleteUserAuthorization(
+            String userId, UUID snippetId, String token) {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
@@ -103,9 +123,12 @@ public class UserPermissionService {
 
             HttpEntity<UUID> request = new HttpEntity<>(snippetId, headers);
 
-            ResponseEntity<String> response = restTemplate.exchange(
-                    authorizationServiceUrl + "/permissions/delete?userId=" + userId, HttpMethod.DELETE, request,
-                    String.class);
+            ResponseEntity<String> response =
+                    restTemplate.exchange(
+                            authorizationServiceUrl + "/permissions/delete?userId=" + userId,
+                            HttpMethod.DELETE,
+                            request,
+                            String.class);
 
             return ResponseEntity.ok().body(response.getBody());
         } catch (Exception e) {
@@ -115,18 +138,17 @@ public class UserPermissionService {
 
     public ResponseEntity<String> deleteSnippetUserAuthorization(UUID snippetId, String token) {
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(token);
-
-            HttpEntity<UUID> request = new HttpEntity<>(snippetId, headers);
-
-            ResponseEntity<String> response = restTemplate.exchange(authorizationServiceUrl + "/permissions",
-                    HttpMethod.DELETE, request, String.class);
-
+            ResponseEntity<String> response =
+                    restTemplate.exchange(
+                            authorizationServiceUrl + "/permissions",
+                            HttpMethod.DELETE,
+                            json(snippetId, token),
+                            String.class);
             return ResponseEntity.ok().body(response.getBody());
         } catch (Exception e) {
-            logger.error("Error deleting snippet permissions: {} at the url {}", e.getMessage(),
+            logger.error(
+                    "Error deleting snippet permissions: {} at the url {}",
+                    e.getMessage(),
                     authorizationServiceUrl + "/permissions");
             return ResponseEntity.internalServerError().body(e.getMessage());
         }
@@ -141,7 +163,8 @@ public class UserPermissionService {
 
             HttpEntity<Void> request = new HttpEntity<>(headers);
 
-            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+            ResponseEntity<String> response =
+                    restTemplate.exchange(url, HttpMethod.GET, request, String.class);
 
             if (response.getBody() == null || response.getBody().isBlank()) {
                 throw new RuntimeException("Not userId found for snippetId: " + snippetId);

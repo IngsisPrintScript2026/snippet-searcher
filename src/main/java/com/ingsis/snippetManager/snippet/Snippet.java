@@ -20,15 +20,14 @@ import java.util.UUID;
 @Entity
 public class Snippet {
 
-    @Id
-    private UUID id;
+    @Id private UUID id;
 
     @NotBlank
     @Column(name = "name", columnDefinition = "TEXT")
     private String name;
+
     private String description;
-    @NotBlank
-    private String language;
+    @NotBlank private String language;
     private String version;
 
     // Author of the snippet. Kept here (besides the permission service) so the
@@ -50,15 +49,16 @@ public class Snippet {
     // Lint rules the snippet broke in its last lint (US #6). Eager: it is read
     // outside a transaction (open-in-view is disabled).
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "snippet_lint_violations", joinColumns = @JoinColumn(name = "snippet_id"))
+    @CollectionTable(
+            name = "snippet_lint_violations",
+            joinColumns = @JoinColumn(name = "snippet_id"))
     @Column(name = "message", columnDefinition = "TEXT")
     private List<String> lintViolations = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     private SnippetStatus formatStatus = SnippetStatus.TO_DO;
 
-    public Snippet() {
-    }
+    public Snippet() {}
 
     public Snippet(String name, String description, String language, String version) {
         this.name = name;
@@ -67,7 +67,8 @@ public class Snippet {
         this.version = version;
     }
 
-    public Snippet(UUID snippetId, String name, String description, String language, String version) {
+    public Snippet(
+            UUID snippetId, String name, String description, String language, String version) {
         this.id = snippetId;
         this.name = name;
         this.description = description;
@@ -122,6 +123,7 @@ public class Snippet {
     public void setLintStatus(SnippetStatus lintStatus) {
         this.lintStatus = lintStatus;
     }
+
     public List<TestStatus> getTestStatusList() {
         return testStatus;
     }
@@ -156,13 +158,18 @@ public class Snippet {
 
     public void addOrUpdateTestStatus(UUID testId, SnippetStatus status) {
 
-        TestStatus ts = testStatus.stream().filter(t -> t.getTestId().equals(testId)).findFirst().orElseGet(() -> {
-            TestStatus newTs = new TestStatus();
-            newTs.setTestId(testId);
-            newTs.setSnippet(this);
-            testStatus.add(newTs);
-            return newTs;
-        });
+        TestStatus ts =
+                testStatus.stream()
+                        .filter(t -> t.getTestId().equals(testId))
+                        .findFirst()
+                        .orElseGet(
+                                () -> {
+                                    TestStatus newTs = new TestStatus();
+                                    newTs.setTestId(testId);
+                                    newTs.setSnippet(this);
+                                    testStatus.add(newTs);
+                                    return newTs;
+                                });
 
         ts.setTestStatus(status);
     }

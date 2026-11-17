@@ -41,11 +41,16 @@ public class RuleController {
         ruleService.initializeDefaultRules(jwt);
         return ResponseEntity.ok("Default rules initialized");
     }
+
     @PostMapping
-    public ResponseEntity<?> createRule(@RequestParam String name, @RequestParam String value,
-            @RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<?> createRule(
+            @RequestParam String name,
+            @RequestParam String value,
+            @RequestParam RuleType type,
+            @AuthenticationPrincipal Jwt jwt) {
         try {
-            return ResponseEntity.ok(RuleService.toView(ruleService.createRule(name, value, jwt, type)));
+            return ResponseEntity.ok(
+                    RuleService.toView(ruleService.createRule(name, value, jwt, type)));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -60,14 +65,17 @@ public class RuleController {
     }
 
     @PutMapping("/{ruleId}")
-    public ResponseEntity<Rule> updateRule(@PathVariable UUID ruleId, @RequestParam String newValue,
+    public ResponseEntity<Rule> updateRule(
+            @PathVariable UUID ruleId,
+            @RequestParam String newValue,
             @AuthenticationPrincipal Jwt jwt) {
         Rule updated = ruleService.updateGlobalRule(ruleId, newValue);
         return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/{ruleId}")
-    public ResponseEntity<String> deleteRule(@PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<String> deleteRule(
+            @PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
         try {
             return ResponseEntity.ok(ruleService.deleteRule(ruleId, jwt));
         } catch (NoSuchElementException e) {
@@ -80,25 +88,29 @@ public class RuleController {
     }
 
     @PostMapping("/{ruleId}/assign")
-    public ResponseEntity<UserRule> assignRule(@PathVariable UUID ruleId, @RequestParam RuleType type,
+    public ResponseEntity<UserRule> assignRule(
+            @PathVariable UUID ruleId,
+            @RequestParam RuleType type,
             @AuthenticationPrincipal Jwt jwt) {
         UserRule assigned = ruleService.assignRuleToUser(jwt, ruleId, type);
         return ResponseEntity.ok(assigned);
     }
 
     @DeleteMapping("/{ruleId}/unassign")
-    public ResponseEntity<String> removeRule(@PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<String> removeRule(
+            @PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ruleService.removeRuleFromUser(jwt, ruleId));
     }
 
     @GetMapping
-    public ResponseEntity<List<RuleView>> getRules(@RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<List<RuleView>> getRules(
+            @RequestParam RuleType type, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ruleService.getRulesForUser(jwt, type));
     }
 
     @PutMapping("/update")
-    public ResponseEntity<List<Rule>> updateUserRule(@RequestBody List<UpdateRuleDTO> newValue,
-            @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<List<Rule>> updateUserRule(
+            @RequestBody List<UpdateRuleDTO> newValue, @AuthenticationPrincipal Jwt jwt) {
         try {
             return ResponseEntity.ok(ruleService.updateUserRule(jwt, newValue));
         } catch (IllegalArgumentException e) {
@@ -107,19 +119,20 @@ public class RuleController {
     }
 
     @GetMapping("/format")
-    public ResponseEntity<SnippetStatus> formatSnippet(@RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<SnippetStatus> formatSnippet(
+            @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ruleService.formatSnippet(snippetId, jwt));
     }
 
     @GetMapping("/lint")
-    public ResponseEntity<ValidationResult> analyzeSnippet(@RequestParam UUID snippetId,
-            @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<ValidationResult> analyzeSnippet(
+            @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ruleService.analyzeSnippet(snippetId, jwt));
     }
 
     @GetMapping("/validate")
-    public ResponseEntity<ValidationResult> validateSnippet(@RequestParam UUID snippetId,
-            @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<ValidationResult> validateSnippet(
+            @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ruleService.convertToSimpleSnippetRunAndValidate(snippetId, jwt));
     }
 }

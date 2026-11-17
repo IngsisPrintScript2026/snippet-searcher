@@ -45,11 +45,24 @@ class SnippetListingTest {
     private final AuthenticationService authentication = mock(AuthenticationService.class);
     private final EngineService engineService = mock(EngineService.class);
 
-    private final SnippetService service = new SnippetService(repository, assetService, ruleService, permissions,
-            mock(TestingService.class), authentication, engineService, mock(SnippetFormattedInterface.class));
+    private final SnippetService service =
+            new SnippetService(
+                    repository,
+                    assetService,
+                    ruleService,
+                    permissions,
+                    mock(TestingService.class),
+                    authentication,
+                    engineService,
+                    mock(SnippetFormattedInterface.class));
 
-    private final Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-1").issuedAt(Instant.now())
-            .expiresAt(Instant.now().plusSeconds(60)).build();
+    private final Jwt jwt =
+            Jwt.withTokenValue("token")
+                    .header("alg", "none")
+                    .subject("user-1")
+                    .issuedAt(Instant.now())
+                    .expiresAt(Instant.now().plusSeconds(60))
+                    .build();
 
     private final Snippet beta = snippet("beta", "printscript", SnippetStatus.FAILED);
     private final Snippet alpha = snippet("alpha", "printscript", SnippetStatus.PASSED);
@@ -59,14 +72,20 @@ class SnippetListingTest {
     void setUp() {
         List<UUID> owned = List.of(beta.getId(), alpha.getId());
         List<UUID> shared = List.of(gamma.getId());
-        when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token")).thenReturn(owned);
-        when(permissions.getUserSnippets("user-1", AuthorizationActions.READ, "token")).thenReturn(shared);
-        when(repository.findAllById(any())).thenAnswer(inv -> {
-            Iterable<UUID> ids = inv.getArgument(0);
-            List<UUID> idList = new java.util.ArrayList<>();
-            ids.forEach(idList::add);
-            return java.util.stream.Stream.of(beta, alpha, gamma).filter(s -> idList.contains(s.getId())).toList();
-        });
+        when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token"))
+                .thenReturn(owned);
+        when(permissions.getUserSnippets("user-1", AuthorizationActions.READ, "token"))
+                .thenReturn(shared);
+        when(repository.findAllById(any()))
+                .thenAnswer(
+                        inv -> {
+                            Iterable<UUID> ids = inv.getArgument(0);
+                            List<UUID> idList = new java.util.ArrayList<>();
+                            ids.forEach(idList::add);
+                            return java.util.stream.Stream.of(beta, alpha, gamma)
+                                    .filter(s -> idList.contains(s.getId()))
+                                    .toList();
+                        });
         when(assetService.getSnippet(any())).thenReturn(ResponseEntity.ok("println(1);"));
         when(permissions.getUserIdBySnippetId(any(), anyString())).thenReturn("user-1");
         when(authentication.getUserNameById(eq("user-1"), any())).thenReturn("Santi");
@@ -74,7 +93,8 @@ class SnippetListingTest {
 
     @Test
     void validityComesFromStoredLintStatusWithoutCallingTheEngine() {
-        PaginatedSnippets result = list(new SnippetFilterDTO(null, null, "valid", null, null, Property.BOTH), 0, 10);
+        PaginatedSnippets result =
+                list(new SnippetFilterDTO(null, null, "valid", null, null, Property.BOTH), 0, 10);
 
         assertEquals(List.of("alpha"), names(result));
         assertEquals(SnippetStatus.PASSED, result.snippets().get(0).status());
@@ -84,27 +104,69 @@ class SnippetListingTest {
 
     @Test
     void sortsByRequestedFieldOnlyAndSupportsCompliance() {
-        assertEquals(List.of("Gamma", "beta", "alpha"),
-                names(list(new SnippetFilterDTO(null, null, null, SortBy.NAME, Order.DESC, Property.BOTH), 0, 10)));
-        assertEquals(List.of("alpha", "beta", "Gamma"),
-                names(list(new SnippetFilterDTO(null, null, null, SortBy.LANGUAGE, Order.DESC, Property.BOTH), 0, 10)));
+        assertEquals(
+                List.of("Gamma", "beta", "alpha"),
+                names(
+                        list(
+                                new SnippetFilterDTO(
+                                        null, null, null, SortBy.NAME, Order.DESC, Property.BOTH),
+                                0,
+                                10)));
+        assertEquals(
+                List.of("alpha", "beta", "Gamma"),
+                names(
+                        list(
+                                new SnippetFilterDTO(
+                                        null,
+                                        null,
+                                        null,
+                                        SortBy.LANGUAGE,
+                                        Order.DESC,
+                                        Property.BOTH),
+                                0,
+                                10)));
         // enum order TO_DO, PENDING, PASSED, FAILED
-        assertEquals(List.of("Gamma", "alpha", "beta"), names(
-                list(new SnippetFilterDTO(null, null, null, SortBy.COMPLIANCE, Order.ASC, Property.BOTH), 0, 10)));
+        assertEquals(
+                List.of("Gamma", "alpha", "beta"),
+                names(
+                        list(
+                                new SnippetFilterDTO(
+                                        null,
+                                        null,
+                                        null,
+                                        SortBy.COMPLIANCE,
+                                        Order.ASC,
+                                        Property.BOTH),
+                                0,
+                                10)));
     }
 
     @Test
     void filtersByRelationNameAndLanguage() {
-        assertEquals(List.of("Gamma"),
-                names(list(new SnippetFilterDTO(null, null, null, null, null, Property.SHARED), 0, 10)));
-        assertEquals(List.of("alpha"),
-                names(list(new SnippetFilterDTO("ALP", "PrintScript", null, null, null, Property.BOTH), 0, 10)));
-        assertEquals(List.of(), names(list(new SnippetFilterDTO(null, "python", null, null, null, null), 0, 10)));
+        assertEquals(
+                List.of("Gamma"),
+                names(
+                        list(
+                                new SnippetFilterDTO(null, null, null, null, null, Property.SHARED),
+                                0,
+                                10)));
+        assertEquals(
+                List.of("alpha"),
+                names(
+                        list(
+                                new SnippetFilterDTO(
+                                        "ALP", "PrintScript", null, null, null, Property.BOTH),
+                                0,
+                                10)));
+        assertEquals(
+                List.of(),
+                names(list(new SnippetFilterDTO(null, "python", null, null, null, null), 0, 10)));
     }
 
     @Test
     void paginatesAfterFilteringAndOnlyLoadsTheRequestedPage() {
-        PaginatedSnippets second = list(new SnippetFilterDTO(null, null, null, SortBy.NAME, Order.ASC, null), 1, 2);
+        PaginatedSnippets second =
+                list(new SnippetFilterDTO(null, null, null, SortBy.NAME, Order.ASC, null), 1, 2);
 
         assertEquals(3, second.count());
         assertEquals(List.of("Gamma"), names(second));

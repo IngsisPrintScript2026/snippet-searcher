@@ -39,8 +39,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * US #11 and #14: every PrintScript rule is loaded for the user, can be turned
- * on or off, new ones can be added, and only the active ones reach the engine.
+ * US #11 and #14: every PrintScript rule is loaded for the user, can be turned on or off, new ones
+ * can be added, and only the active ones reach the engine.
  */
 class RuleServiceTest {
 
@@ -48,8 +48,17 @@ class RuleServiceTest {
 
     private final RuleRepository ruleRepository = mock(RuleRepository.class);
     private final UserRuleRepository userRuleRepository = mock(UserRuleRepository.class);
-    private final RuleService service = new RuleService(ruleRepository, userRuleRepository, null, new Converter(), null,
-            null, null, null, null);
+    private final RuleService service =
+            new RuleService(
+                    ruleRepository,
+                    userRuleRepository,
+                    null,
+                    new Converter(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
 
     private static Jwt jwt() {
         return Jwt.withTokenValue("t").header("alg", "none").claim("sub", OWNER).build();
@@ -70,12 +79,17 @@ class RuleServiceTest {
         }
 
         ArgumentCaptor<Rule> saved = ArgumentCaptor.forClass(Rule.class);
-        verify(ruleRepository, org.mockito.Mockito.times(RuleCatalog.ALL.size())).save(saved.capture());
-        assertEquals(RuleCatalog.ALL.stream().map(d -> d.name()).collect(Collectors.toSet()),
+        verify(ruleRepository, org.mockito.Mockito.times(RuleCatalog.ALL.size()))
+                .save(saved.capture());
+        assertEquals(
+                RuleCatalog.ALL.stream().map(d -> d.name()).collect(Collectors.toSet()),
                 saved.getAllValues().stream().map(Rule::getName).collect(Collectors.toSet()));
         assertTrue(saved.getAllValues().stream().noneMatch(Rule::isActive));
-        Rule indent = saved.getAllValues().stream().filter(r -> r.getName().equals("indent-inside-if")).findFirst()
-                .orElseThrow();
+        Rule indent =
+                saved.getAllValues().stream()
+                        .filter(r -> r.getName().equals("indent-inside-if"))
+                        .findFirst()
+                        .orElseThrow();
         assertEquals("4", indent.getValue());
     }
 
@@ -107,10 +121,12 @@ class RuleServiceTest {
         when(ruleRepository.findAllByOwnerIdAndType(OWNER, RuleType.FORMATTING))
                 .thenReturn(List.of(rule("indent-size", "2", RuleType.FORMATTING, true)));
 
-        Rule created = service.createRule("space-around-operators", "true", jwt(), RuleType.FORMATTING);
+        Rule created =
+                service.createRule("space-around-operators", "true", jwt(), RuleType.FORMATTING);
 
         assertTrue(created.isActive());
-        assertThrows(IllegalStateException.class,
+        assertThrows(
+                IllegalStateException.class,
                 () -> service.createRule("indent-size", "4", jwt(), RuleType.FORMATTING));
     }
 
@@ -118,29 +134,44 @@ class RuleServiceTest {
     void catalogValuesAreValidated() {
         when(ruleRepository.findAllByOwnerIdAndType(anyString(), any())).thenReturn(List.of());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> service.createRule("identifier_format", "kebab case", jwt(), RuleType.LINT));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> service.createRule("indent-inside-if", "mucho", jwt(), RuleType.FORMATTING));
         // The consigna allows 0, 1 or 2 line breaks around println.
-        assertThrows(IllegalArgumentException.class,
-                () -> service.createRule("line-breaks-before-println", "3", jwt(), RuleType.FORMATTING));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        service.createRule(
+                                "line-breaks-before-println", "3", jwt(), RuleType.FORMATTING));
         verify(ruleRepository, never()).save(any());
     }
 
     @Test
     void onlyActiveRulesReachPrintScriptWithTypedValues() throws Exception {
-        List<Rule> rules = List.of(rule("enforce-spacing-around-equals", "true", RuleType.FORMATTING, true),
-                rule("indent-inside-if", "2", RuleType.FORMATTING, true),
-                rule("if-brace-below-line", "true", RuleType.FORMATTING, false),
-                rule("indent-size", "8", RuleType.FORMATTING, true),
-                rule("line-breaks-after-println", "muchas", RuleType.FORMATTING, true));
+        List<Rule> rules =
+                List.of(
+                        rule("enforce-spacing-around-equals", "true", RuleType.FORMATTING, true),
+                        rule("indent-inside-if", "2", RuleType.FORMATTING, true),
+                        rule("if-brace-below-line", "true", RuleType.FORMATTING, false),
+                        rule("indent-size", "8", RuleType.FORMATTING, true),
+                        rule("line-breaks-after-println", "muchas", RuleType.FORMATTING, true));
 
         FormatterSupportedRules config = new Converter().convertToFormatterRules(rules);
 
-        assertEquals(Map.of("enforce-spacing-around-equals", true, "indent-inside-if", 2, "indent-size", 8),
+        assertEquals(
+                Map.of(
+                        "enforce-spacing-around-equals",
+                        true,
+                        "indent-inside-if",
+                        2,
+                        "indent-size",
+                        8),
                 config.config());
-        assertEquals("{\"enforce-spacing-around-equals\":true,\"indent-inside-if\":2,\"indent-size\":8}",
+        assertEquals(
+                "{\"enforce-spacing-around-equals\":true,\"indent-inside-if\":2,\"indent-size\":8}",
                 new ObjectMapper().writeValueAsString(config));
     }
 
@@ -149,17 +180,30 @@ class RuleServiceTest {
         SnippetRepo snippets = mock(SnippetRepo.class);
         EngineService engine = mock(EngineService.class);
         SnippetFormattedInterface formatted = mock(SnippetFormattedInterface.class);
-        RuleService formatter = new RuleService(ruleRepository, userRuleRepository, null, new Converter(), engine,
-                snippets, null, formatted, mock(AssetService.class));
+        RuleService formatter =
+                new RuleService(
+                        ruleRepository,
+                        userRuleRepository,
+                        null,
+                        new Converter(),
+                        engine,
+                        snippets,
+                        null,
+                        formatted,
+                        mock(AssetService.class));
         UUID snippetId = UUID.randomUUID();
-        when(snippets.findById(snippetId)).thenReturn(Optional.of(new Snippet("s", "", "printscript", "1.0")));
+        when(snippets.findById(snippetId))
+                .thenReturn(Optional.of(new Snippet("s", "", "printscript", "1.0")));
         when(engine.format(any(), anyString())).thenReturn(ResponseEntity.ok(UUID.randomUUID()));
         AtomicReference<SnippetFormatted> stored = new AtomicReference<>();
-        when(formatted.findByOriginalSnippetId(snippetId)).thenAnswer(i -> Optional.ofNullable(stored.get()));
-        when(formatted.save(any())).thenAnswer(i -> {
-            stored.set(i.getArgument(0));
-            return i.getArgument(0);
-        });
+        when(formatted.findByOriginalSnippetId(snippetId))
+                .thenAnswer(i -> Optional.ofNullable(stored.get()));
+        when(formatted.save(any()))
+                .thenAnswer(
+                        i -> {
+                            stored.set(i.getArgument(0));
+                            return i.getArgument(0);
+                        });
 
         formatter.formatSnippet(snippetId, jwt());
         formatter.formatSnippet(snippetId, jwt());

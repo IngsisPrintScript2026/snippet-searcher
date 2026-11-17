@@ -8,8 +8,7 @@ import java.util.UUID;
 
 @Entity
 public class TestCasesInput {
-    @Id
-    private UUID id;
+    @Id private UUID id;
 
     private String input;
 
@@ -17,8 +16,7 @@ public class TestCasesInput {
     @JoinColumn(name = "test_snippet_id")
     private TestSnippets testSnippet;
 
-    public TestCasesInput() {
-    }
+    public TestCasesInput() {}
 
     public TestCasesInput(UUID id, String value, TestSnippets testSnippet) {
         this.id = id;

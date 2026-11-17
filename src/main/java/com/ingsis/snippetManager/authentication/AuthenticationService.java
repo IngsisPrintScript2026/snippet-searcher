@@ -27,7 +27,8 @@ public class AuthenticationService {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(jwt.getTokenValue());
             HttpEntity<Void> request = new HttpEntity<>(headers);
-            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+            ResponseEntity<String> response =
+                    restTemplate.exchange(url, HttpMethod.GET, request, String.class);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
@@ -45,10 +46,12 @@ public class AuthenticationService {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(jwt.getTokenValue());
             HttpEntity<Void> request = new HttpEntity<>(headers);
-            ResponseEntity<Boolean> response = restTemplate.exchange(url, HttpMethod.GET, request, Boolean.class);
+            ResponseEntity<Boolean> response =
+                    restTemplate.exchange(url, HttpMethod.GET, request, Boolean.class);
             return Boolean.TRUE.equals(response.getBody());
         } catch (Exception e) {
-            throw new RuntimeException("Error checking user existence for " + userId + ": " + e.getMessage(), e);
+            throw new RuntimeException(
+                    "Error checking user existence for " + userId + ": " + e.getMessage(), e);
         }
     }
 }

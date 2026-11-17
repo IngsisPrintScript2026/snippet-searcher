@@ -33,8 +33,8 @@ public class SnippetTestingController {
     }
 
     @PostMapping("/create")
-    public ResponseEntity<GetTestDTO> testCreateSnippets(@AuthenticationPrincipal Jwt jwt,
-            @RequestBody TestDTO testDTO) {
+    public ResponseEntity<GetTestDTO> testCreateSnippets(
+            @AuthenticationPrincipal Jwt jwt, @RequestBody TestDTO testDTO) {
         try {
             TestSnippets created = testSnippetService.createTestSnippets(testDTO, jwt);
             GetTestDTO response = testSnippetService.convertToGetDTO(created);
@@ -47,7 +47,8 @@ public class SnippetTestingController {
     }
 
     @PutMapping("/update")
-    public ResponseEntity<GetTestDTO> testUpdateSnippets(@AuthenticationPrincipal Jwt jwt, @RequestBody UpdateDTO dto) {
+    public ResponseEntity<GetTestDTO> testUpdateSnippets(
+            @AuthenticationPrincipal Jwt jwt, @RequestBody UpdateDTO dto) {
         try {
             TestSnippets updated = testSnippetService.updateTest(dto, jwt);
             GetTestDTO response = testSnippetService.convertToGetDTO(updated);
@@ -60,8 +61,8 @@ public class SnippetTestingController {
     }
 
     @GetMapping()
-    public ResponseEntity<List<GetTestDTO>> getSnippetTests(@AuthenticationPrincipal Jwt jwt,
-            @RequestParam UUID snippetId) {
+    public ResponseEntity<List<GetTestDTO>> getSnippetTests(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam UUID snippetId) {
         try {
             List<GetTestDTO> getTest = testSnippetService.getTestsBySnippetIds(snippetId, jwt);
             return ResponseEntity.ok(getTest);
@@ -71,37 +72,42 @@ public class SnippetTestingController {
     }
 
     @GetMapping("/{testId}")
-    public ResponseEntity<UUID> getSnippetIdByTestId(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID testId) {
+    public ResponseEntity<UUID> getSnippetIdByTestId(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID testId) {
         return ResponseEntity.ok(testSnippetService.getTest(testId).getSnippetId());
     }
 
     @DeleteMapping()
-    public ResponseEntity<String> deleteParticularTest(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID testId) {
+    public ResponseEntity<String> deleteParticularTest(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam UUID testId) {
         try {
             testSnippetService.deleteTest(testId);
             return ResponseEntity.ok("Test deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Error deleting test: " + e.getMessage());
+            return ResponseEntity.internalServerError()
+                    .body("Error deleting test: " + e.getMessage());
         }
     }
 
     @DeleteMapping("/delete")
-    public ResponseEntity<String> deleteTests(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID snippetId) {
+    public ResponseEntity<String> deleteTests(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam UUID snippetId) {
         try {
             testSnippetService.deleteTestsBySnippet(snippetId, jwt);
             return ResponseEntity.ok("Test deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Error deleting test: " + e.getMessage());
+            return ResponseEntity.internalServerError()
+                    .body("Error deleting test: " + e.getMessage());
         }
     }
 
     @PostMapping("/run")
-    public ResponseEntity<TestResponseDTO> runTestCase(@AuthenticationPrincipal Jwt jwt,
-            @RequestBody TestToRunDTO testToRunDTO) {
+    public ResponseEntity<TestResponseDTO> runTestCase(
+            @AuthenticationPrincipal Jwt jwt, @RequestBody TestToRunDTO testToRunDTO) {
         return ResponseEntity.ok(testSnippetService.runTestCase(testToRunDTO, jwt));
     }
 }

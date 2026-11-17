@@ -7,13 +7,11 @@ import jakarta.persistence.Id;
 @Entity
 public class ParserVersionState {
 
-    @Id
-    private String language;
+    @Id private String language;
 
     private String version;
 
-    public ParserVersionState() {
-    }
+    public ParserVersionState() {}
 
     public ParserVersionState(String language, String version) {
         this.language = language;

@@ -18,14 +18,13 @@ class OutboxRepositoryTest {
 
     private static final Instant NOW = Instant.parse("2026-11-10T12:00:00Z");
 
-    @Autowired
-    private OutboxRepository repository;
+    @Autowired private OutboxRepository repository;
 
-    @Autowired
-    private EntityManager entityManager;
+    @Autowired private EntityManager entityManager;
 
     private OutboxEvent save(OutboxType type, UUID snippetId, Instant createdAt) {
-        return repository.save(new OutboxEvent(UUID.randomUUID(), type, snippetId, "user-1", "{}", createdAt));
+        return repository.save(
+                new OutboxEvent(UUID.randomUUID(), type, snippetId, "user-1", "{}", createdAt));
     }
 
     @Test
@@ -33,9 +32,12 @@ class OutboxRepositoryTest {
         OutboxEvent newer = save(OutboxType.LINT, UUID.randomUUID(), NOW);
         OutboxEvent older = save(OutboxType.LINT, UUID.randomUUID(), NOW.minusSeconds(30));
 
-        List<OutboxEvent> pending = repository.findTop50ByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING);
+        List<OutboxEvent> pending =
+                repository.findTop50ByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING);
 
-        assertEquals(List.of(older.getId(), newer.getId()), pending.stream().map(OutboxEvent::getId).toList());
+        assertEquals(
+                List.of(older.getId(), newer.getId()),
+                pending.stream().map(OutboxEvent::getId).toList());
     }
 
     @Test
@@ -46,8 +48,9 @@ class OutboxRepositoryTest {
         recent.markSent(NOW.minusSeconds(5));
         repository.saveAll(List.of(old, recent));
 
-        List<OutboxEvent> unanswered = repository.findTop50ByStatusAndLastAttemptAtBeforeOrderByLastAttemptAtAsc(
-                OutboxStatus.SENT, NOW.minusSeconds(60));
+        List<OutboxEvent> unanswered =
+                repository.findTop50ByStatusAndLastAttemptAtBeforeOrderByLastAttemptAtAsc(
+                        OutboxStatus.SENT, NOW.minusSeconds(60));
 
         assertEquals(List.of(old.getId()), unanswered.stream().map(OutboxEvent::getId).toList());
     }
@@ -69,10 +72,19 @@ class OutboxRepositoryTest {
         entityManager.clear();
 
         assertEquals(2, updated);
-        assertEquals(OutboxStatus.SUPERSEDED, repository.findById(pending.getId()).orElseThrow().getStatus());
-        assertEquals(OutboxStatus.SUPERSEDED, repository.findById(sent.getId()).orElseThrow().getStatus());
-        assertEquals(OutboxStatus.DONE, repository.findById(done.getId()).orElseThrow().getStatus());
-        assertEquals(OutboxStatus.PENDING, repository.findById(otherType.getId()).orElseThrow().getStatus());
-        assertEquals(OutboxStatus.PENDING, repository.findById(otherSnippet.getId()).orElseThrow().getStatus());
+        assertEquals(
+                OutboxStatus.SUPERSEDED,
+                repository.findById(pending.getId()).orElseThrow().getStatus());
+        assertEquals(
+                OutboxStatus.SUPERSEDED,
+                repository.findById(sent.getId()).orElseThrow().getStatus());
+        assertEquals(
+                OutboxStatus.DONE, repository.findById(done.getId()).orElseThrow().getStatus());
+        assertEquals(
+                OutboxStatus.PENDING,
+                repository.findById(otherType.getId()).orElseThrow().getStatus());
+        assertEquals(
+                OutboxStatus.PENDING,
+                repository.findById(otherSnippet.getId()).orElseThrow().getStatus());
     }
 }

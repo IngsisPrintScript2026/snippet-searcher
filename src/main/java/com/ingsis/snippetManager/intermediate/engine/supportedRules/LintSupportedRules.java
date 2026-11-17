@@ -7,15 +7,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The active linting rules of a user, keyed with PrintScript's own config keys
- * (see RuleCatalog). Serialized as that plain JSON object: the engine hands it
- * to PrintScript untouched.
+ * The active linting rules of a user, keyed with PrintScript's own config keys (see RuleCatalog).
+ * Serialized as that plain JSON object: the engine hands it to PrintScript untouched.
  */
 public record LintSupportedRules(Map<String, Object> config) {
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public LintSupportedRules {
-        config = config == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(config));
+        config =
+                config == null
+                        ? Map.of()
+                        : Collections.unmodifiableMap(new LinkedHashMap<>(config));
     }
 
     @JsonValue

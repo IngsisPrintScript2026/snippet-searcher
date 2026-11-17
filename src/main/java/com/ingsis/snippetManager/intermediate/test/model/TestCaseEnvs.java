@@ -9,8 +9,7 @@ import java.util.UUID;
 @Entity
 public class TestCaseEnvs {
 
-    @Id
-    private UUID id;
+    @Id private UUID id;
 
     private String key;
 
@@ -27,9 +26,7 @@ public class TestCaseEnvs {
         this.testSnippet = testCaseEnvs;
     }
 
-    public TestCaseEnvs() {
-
-    }
+    public TestCaseEnvs() {}
 
     public UUID getId() {
         return id;

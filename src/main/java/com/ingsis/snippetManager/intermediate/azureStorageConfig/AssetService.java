@@ -54,7 +54,8 @@ public class AssetService {
             headers.setAll(getCorrelationHeader());
 
             HttpEntity<Void> request = new HttpEntity<>(headers);
-            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+            ResponseEntity<String> response =
+                    restTemplate.exchange(url, HttpMethod.GET, request, String.class);
 
             return ResponseEntity.status(response.getStatusCode()).body(response.getBody());
         } catch (HttpClientErrorException e) {
@@ -75,24 +76,6 @@ public class AssetService {
         } catch (Exception e) {
             logger.info("{}", e.getMessage());
             return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    public void saveOriginalSnippet(UUID snippetId, UUID formatId) {
-        try {
-            String url = buildUrl(formatId);
-            ResponseEntity<String> content = getSnippet(snippetId);
-            if (!content.getStatusCode().is2xxSuccessful() || content.getBody() == null) {
-                return;
-            }
-            saveSnippet(url, content.getBody());
-            ResponseEntity.ok(formatId);
-        } catch (HttpClientErrorException e) {
-            logger.info("{}", e.getStatusCode());
-            ResponseEntity.status(e.getStatusCode()).body(formatId);
-        } catch (Exception e) {
-            logger.info("{}", e.getMessage());
-            ResponseEntity.badRequest().body(formatId);
         }
     }
 

@@ -4,5 +4,5 @@ import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.Supported
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.LintSupportedRules;
 import java.util.UUID;
 
-public record LintRequestDTO(UUID snippetId, SupportedLanguage language, String version, LintSupportedRules rules) {
-}
+public record LintRequestDTO(
+        UUID snippetId, SupportedLanguage language, String version, LintSupportedRules rules) {}

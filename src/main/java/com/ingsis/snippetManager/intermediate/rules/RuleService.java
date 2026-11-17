@@ -62,9 +62,15 @@ public class RuleService {
     private final AssetService assetService;
     private final Map<String, Object> ownerLocks = new ConcurrentHashMap<>();
 
-    public RuleService(RuleRepository ruleRepository, UserRuleRepository userRuleRepository,
-            OutboxService outboxService, Converter converter, EngineService engineService, SnippetRepo snippetRepo,
-            UserPermissionService userPermissionService, SnippetFormattedInterface snippetFormattedInterface,
+    public RuleService(
+            RuleRepository ruleRepository,
+            UserRuleRepository userRuleRepository,
+            OutboxService outboxService,
+            Converter converter,
+            EngineService engineService,
+            SnippetRepo snippetRepo,
+            UserPermissionService userPermissionService,
+            SnippetFormattedInterface snippetFormattedInterface,
             AssetService assetService) {
         this.ruleRepository = ruleRepository;
         this.userRuleRepository = userRuleRepository;
@@ -92,18 +98,18 @@ public class RuleService {
     }
 
     /**
-     * Gives the user every catalog rule of the type they do not have yet (inactive,
-     * with its default value) and renames rules saved under the pre-catalog names.
-     * Safe to call on every read: it only writes what is missing. The UI asks for
-     * both types at once, so calls for the same user are serialized; each save
-     * commits inside the lock (no surrounding transaction), or two calls would both
-     * see a rule missing.
+     * Gives the user every catalog rule of the type they do not have yet (inactive, with its
+     * default value) and renames rules saved under the pre-catalog names. Safe to call on every
+     * read: it only writes what is missing. The UI asks for both types at once, so calls for the
+     * same user are serialized; each save commits inside the lock (no surrounding transaction), or
+     * two calls would both see a rule missing.
      */
     public void ensureCatalogRules(String ownerId, RuleType type) {
         synchronized (ownerLocks.computeIfAbsent(ownerId, k -> new Object())) {
             List<Rule> owned = ruleRepository.findAllByOwnerIdAndType(ownerId, type);
             for (Rule rule : owned) {
-                RuleCatalog.byLegacyName(type, rule.getName()).ifPresent(def -> migrateLegacy(rule, def));
+                RuleCatalog.byLegacyName(type, rule.getName())
+                        .ifPresent(def -> migrateLegacy(rule, def));
             }
             Set<String> names = owned.stream().map(Rule::getName).collect(Collectors.toSet());
             for (RuleDefinition def : RuleCatalog.of(type)) {
@@ -116,12 +122,12 @@ public class RuleService {
         }
     }
 
-    /**
-     * Old rules were always sent; keep on the ones whose value meant something.
-     */
+    /** Old rules were always sent; keep on the ones whose value meant something. */
     private void migrateLegacy(Rule rule, RuleDefinition def) {
         Optional<Object> parsed = RuleCatalog.parse(def.kind(), def.options(), rule.getValue());
-        boolean meaningful = parsed.map(v -> !(Boolean.FALSE.equals(v) || Integer.valueOf(0).equals(v))).orElse(false);
+        boolean meaningful =
+                parsed.map(v -> !(Boolean.FALSE.equals(v) || Integer.valueOf(0).equals(v)))
+                        .orElse(false);
         rule.setName(def.name());
         rule.setActive(meaningful);
         if (parsed.isEmpty()) {
@@ -131,8 +137,8 @@ public class RuleService {
     }
 
     /**
-     * Adds a rule the catalog does not list: any PrintScript config key, sent as
-     * is. It starts active.
+     * Adds a rule the catalog does not list: any PrintScript config key, sent as is. It starts
+     * active.
      */
     public Rule createRule(String name, String value, Jwt ownerToken, RuleType type) {
         String ownerId = getOwnerId(ownerToken);
@@ -140,16 +146,11 @@ public class RuleService {
             throw new IllegalArgumentException("La regla necesita un nombre y un valor");
         }
         String ruleName = name.trim();
-        boolean exists = ruleRepository.findAllByOwnerIdAndType(ownerId, type).stream()
-                .anyMatch(r -> r.getName().equals(ruleName));
-        if (exists) {
+        if (ruleRepository.findAllByOwnerIdAndType(ownerId, type).stream()
+                .anyMatch(r -> r.getName().equals(ruleName))) {
             throw new IllegalStateException("Ya tenés la regla " + ruleName);
         }
-        RuleDefinition def = RuleCatalog.find(type, ruleName).orElse(null);
-        if (def != null && RuleCatalog.parse(def.kind(), def.options(), value).isEmpty()) {
-            throw new IllegalArgumentException("Valor inválido para " + ruleName + ": " + value);
-        }
-
+        checkValue(type, ruleName, value);
         Rule rule = new Rule(ruleName, value.trim(), ownerId, type);
         rule.setActive(true);
         ruleRepository.save(rule);
@@ -157,8 +158,22 @@ public class RuleService {
         return rule;
     }
 
+    /** A catalog rule only takes the values PrintScript accepts for it. */
+    private static void checkValue(RuleType type, String name, String value) {
+        RuleCatalog.find(type, name)
+                .filter(def -> RuleCatalog.parse(def.kind(), def.options(), value).isEmpty())
+                .ifPresent(
+                        def -> {
+                            throw new IllegalArgumentException(
+                                    "Valor inválido para " + name + ": " + value);
+                        });
+    }
+
     public Rule updateGlobalRule(UUID ruleId, String value) {
-        Rule rule = ruleRepository.findById(ruleId).orElseThrow(() -> new IllegalArgumentException("Rule not found"));
+        Rule rule =
+                ruleRepository
+                        .findById(ruleId)
+                        .orElseThrow(() -> new IllegalArgumentException("Rule not found"));
         rule.setValue(value);
         return ruleRepository.save(rule);
     }
@@ -166,7 +181,10 @@ public class RuleService {
     /** Deletes a rule the user added; catalog rules are deactivated instead. */
     @Transactional
     public String deleteRule(UUID ruleId, Jwt jwt) {
-        Rule rule = ruleRepository.findById(ruleId).orElseThrow(() -> new NoSuchElementException("Rule not found"));
+        Rule rule =
+                ruleRepository
+                        .findById(ruleId)
+                        .orElseThrow(() -> new NoSuchElementException("Rule not found"));
         if (!rule.getOwnerId().equals(getOwnerId(jwt))) {
             throw new SecurityException();
         }
@@ -194,45 +212,61 @@ public class RuleService {
         ensureCatalogRules(ownerId, type);
         List<UUID> ruleIds = userRuleRepository.findRuleIdsByUserIdAndType(ownerId, type);
         List<Rule> rules = ruleRepository.findAllById(ruleIds);
-        Comparator<Rule> catalogOrder = Comparator.comparingInt(r -> {
-            int index = RuleCatalog.of(type).stream().map(RuleDefinition::name).toList().indexOf(r.getName());
-            return index < 0 ? Integer.MAX_VALUE : index;
-        });
-        return rules.stream().sorted(catalogOrder.thenComparing(Rule::getName)).map(RuleService::toView).toList();
+        Comparator<Rule> catalogOrder =
+                Comparator.comparingInt(
+                        r -> {
+                            int index =
+                                    RuleCatalog.of(type).stream()
+                                            .map(RuleDefinition::name)
+                                            .toList()
+                                            .indexOf(r.getName());
+                            return index < 0 ? Integer.MAX_VALUE : index;
+                        });
+        return rules.stream()
+                .sorted(catalogOrder.thenComparing(Rule::getName))
+                .map(RuleService::toView)
+                .toList();
     }
 
     static RuleView toView(Rule rule) {
         Optional<RuleDefinition> def = RuleCatalog.find(rule.getType(), rule.getName());
-        return new RuleView(rule.getId(), rule.getName(), rule.getValue(), rule.isActive(), rule.getType(),
-                def.map(RuleDefinition::kind).orElseGet(() -> RuleCatalog.inferKind(rule.getValue())),
-                def.map(RuleDefinition::options).orElse(List.of()), def.map(RuleDefinition::description).orElse(null),
+        return new RuleView(
+                rule.getId(),
+                rule.getName(),
+                rule.getValue(),
+                rule.isActive(),
+                rule.getType(),
+                def.map(RuleDefinition::kind)
+                        .orElseGet(() -> RuleCatalog.inferKind(rule.getValue())),
+                def.map(RuleDefinition::options).orElse(List.of()),
+                def.map(RuleDefinition::description).orElse(null),
                 def.isEmpty());
     }
 
     public void runLintRulesForUser(Jwt jwt) {
-        List<UUID> snippets = userPermissionService.getUserSnippets(getOwnerId(jwt), AuthorizationActions.ALL,
-                getToken(jwt));
+        List<UUID> snippets =
+                userPermissionService.getUserSnippets(
+                        getOwnerId(jwt), AuthorizationActions.ALL, getToken(jwt));
         for (UUID snippet : snippets) {
-            Snippet snippetToLint = snippetRepo.findById(snippet)
-                    .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
+            Snippet snippetToLint =
+                    snippetRepo
+                            .findById(snippet)
+                            .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
             lintSnippet(snippetToLint, jwt);
         }
     }
 
     /**
-     * Marks the snippet PENDING and stores its lint request (with the owner's
-     * rules) in the outbox; the relay publishes it. The result comes back through
-     * LintResultConsumer, which updates lintStatus (the validity shown in the list,
-     * US #5).
+     * Marks the snippet PENDING and stores its lint request (with the owner's rules) in the outbox;
+     * the relay publishes it. The result comes back through LintResultConsumer, which updates
+     * lintStatus (the validity shown in the list, US #5).
      */
     public void lintSnippet(Snippet snippetToLint, Jwt jwt) {
         // Only the owner triggers a lint (create, update or a rule change of theirs).
         lintSnippet(snippetToLint, getOwnerId(jwt));
     }
 
-    /**
-     * Same as above for the background jobs, which know the owner but have no JWT.
-     */
+    /** Same as above for the background jobs, which know the owner but have no JWT. */
     public void lintSnippet(Snippet snippetToLint, String ownerId) {
         if (snippetToLint.getOwnerId() == null) {
             snippetToLint.setOwnerId(ownerId);
@@ -240,110 +274,155 @@ public class RuleService {
         snippetToLint.setLintStatus(SnippetStatus.PENDING);
         snippetToLint.setLintViolations(List.of());
         snippetRepo.save(snippetToLint);
-        List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.LINT);
-        LintSupportedRules lintRules = converter.convertToLintRules(rules);
-        outboxService.enqueue(OutboxType.LINT, snippetToLint.getId(), ownerId,
-                eventId -> new LintRequestEvent(eventId, ownerId, snippetToLint.getId(),
-                        SupportedLanguage.valueOf(snippetToLint.getLanguage().toUpperCase()), lintRules,
-                        snippetToLint.getVersion()));
+        LintSupportedRules lintRules =
+                converter.convertToLintRules(
+                        ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.LINT));
+        outboxService.enqueue(
+                OutboxType.LINT,
+                snippetToLint.getId(),
+                ownerId,
+                eventId -> lintEvent(eventId, snippetToLint, ownerId, lintRules));
+    }
+
+    private static LintRequestEvent lintEvent(
+            UUID eventId, Snippet snippet, String ownerId, LintSupportedRules rules) {
+        return new LintRequestEvent(
+                eventId,
+                ownerId,
+                snippet.getId(),
+                languageOf(snippet),
+                rules,
+                snippet.getVersion());
+    }
+
+    private static SupportedLanguage languageOf(Snippet snippet) {
+        return SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase());
     }
 
     public void runFormatRulesForUser(Jwt jwt) {
-        List<UUID> snippets = userPermissionService.getUserSnippets(getOwnerId(jwt), AuthorizationActions.ALL,
-                getToken(jwt));
-        for (UUID snippet : snippets) {
-            Snippet snippetToFormat = snippetRepo.findById(snippet)
-                    .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
-            snippetToFormat.setFormatStatus(SnippetStatus.PENDING);
-            snippetRepo.save(snippetToFormat);
-            List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(jwt), RuleType.FORMATTING);
-            FormatterSupportedRules formatRules = converter.convertToFormatterRules(rules);
-            UUID formatId = snippetFormattedInterface.findByOriginalSnippetId(snippet)
-                    .map(SnippetFormatted::getFormattedSnippetId).orElseGet(() -> {
-                        UUID newFormatId = UUID.randomUUID();
-                        snippetFormattedInterface.save(new SnippetFormatted(snippet, newFormatId));
-                        return newFormatId;
-                    });
-            String ownerId = getOwnerId(jwt);
-            outboxService.enqueue(OutboxType.FORMAT, snippet, ownerId,
-                    eventId -> new FormatRequestEvent(eventId, ownerId, snippet, formatId,
-                            SupportedLanguage.valueOf(snippetToFormat.getLanguage().toUpperCase()),
-                            snippetToFormat.getVersion(), formatRules));
+        String ownerId = getOwnerId(jwt);
+        FormatterSupportedRules formatRules =
+                converter.convertToFormatterRules(
+                        ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.FORMATTING));
+        for (UUID snippet :
+                userPermissionService.getUserSnippets(
+                        ownerId, AuthorizationActions.ALL, getToken(jwt))) {
+            enqueueFormat(snippet, ownerId, formatRules);
         }
+    }
+
+    /** Marks the snippet PENDING and stores its format request in the outbox (US #12). */
+    private void enqueueFormat(UUID snippet, String ownerId, FormatterSupportedRules formatRules) {
+        Snippet snippetToFormat =
+                snippetRepo
+                        .findById(snippet)
+                        .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
+        snippetToFormat.setFormatStatus(SnippetStatus.PENDING);
+        snippetRepo.save(snippetToFormat);
+        FormatTarget target = new FormatTarget(formatSlotOf(snippet), formatRules);
+        outboxService.enqueue(
+                OutboxType.FORMAT,
+                snippet,
+                ownerId,
+                eventId -> formatEvent(eventId, snippetToFormat, ownerId, target));
+    }
+
+    /** Where a format request writes (the formatted copy) and with which rules. */
+    private record FormatTarget(UUID formatId, FormatterSupportedRules rules) {}
+
+    private static FormatRequestEvent formatEvent(
+            UUID eventId, Snippet snippet, String ownerId, FormatTarget target) {
+        return new FormatRequestEvent(
+                eventId,
+                ownerId,
+                snippet.getId(),
+                target.formatId(),
+                languageOf(snippet),
+                snippet.getVersion(),
+                target.rules());
+    }
+
+    /** Where the formatted copy of a snippet lives; created the first time. */
+    private UUID formatSlotOf(UUID snippet) {
+        return snippetFormattedInterface
+                .findByOriginalSnippetId(snippet)
+                .map(SnippetFormatted::getFormattedSnippetId)
+                .orElseGet(
+                        () -> {
+                            UUID newFormatId = UUID.randomUUID();
+                            snippetFormattedInterface.save(
+                                    new SnippetFormatted(snippet, newFormatId));
+                            return newFormatId;
+                        });
     }
 
     @Transactional
     public List<Rule> updateUserRule(Jwt jwt, List<UpdateRuleDTO> newValue) {
         String ownerId = getOwnerId(jwt);
-
-        if (newValue.isEmpty())
-            return List.of();
-
         List<Rule> updatedRules = new ArrayList<>();
-
         for (UpdateRuleDTO dto : newValue) {
-
-            userRuleRepository.findByUserIdAndRuleId(ownerId, dto.ruleId())
-                    .orElseThrow(() -> new IllegalArgumentException("User does not have rule " + dto.ruleId()));
-
-            Rule rule = ruleRepository.findById(dto.ruleId())
-                    .orElseThrow(() -> new IllegalArgumentException("Rule not found"));
-
-            if (dto.value() != null) {
-                RuleCatalog.find(rule.getType(), rule.getName())
-                        .filter(def -> RuleCatalog.parse(def.kind(), def.options(), dto.value()).isEmpty())
-                        .ifPresent(def -> {
-                            throw new IllegalArgumentException(
-                                    "Valor inválido para " + rule.getName() + ": " + dto.value());
-                        });
-                rule.setValue(dto.value());
-            }
-            if (dto.active() != null) {
-                rule.setActive(dto.active());
-            }
-            updatedRules.add(rule);
+            updatedRules.add(applyUpdate(ownerId, dto));
         }
         ruleRepository.saveAll(updatedRules);
         if (updatedRules.isEmpty()) {
             return updatedRules;
         }
-
-        RuleType type = updatedRules.getLast().getType();
-        if (type == RuleType.FORMATTING) {
+        if (updatedRules.getLast().getType() == RuleType.FORMATTING) {
             runFormatRulesForUser(jwt);
-        } else if (type == RuleType.LINT) {
+        } else {
             runLintRulesForUser(jwt);
         }
-
         return updatedRules;
     }
 
+    private Rule applyUpdate(String ownerId, UpdateRuleDTO dto) {
+        userRuleRepository
+                .findByUserIdAndRuleId(ownerId, dto.ruleId())
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "User does not have rule " + dto.ruleId()));
+        Rule rule =
+                ruleRepository
+                        .findById(dto.ruleId())
+                        .orElseThrow(() -> new IllegalArgumentException("Rule not found"));
+        if (dto.value() != null) {
+            checkValue(rule.getType(), rule.getName(), dto.value());
+            rule.setValue(dto.value());
+        }
+        if (dto.active() != null) {
+            rule.setActive(dto.active());
+        }
+        return rule;
+    }
+
     public SnippetStatus formatSnippet(UUID snippetId, Jwt token) {
-
-        Snippet snippet = snippetRepo.findById(snippetId).orElseThrow(() -> new RuntimeException("Snippet not found"));
-
-        List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(token), RuleType.FORMATTING);
-
-        FormatterSupportedRules formatterRules = converter.convertToFormatterRules(rules);
-
-        Optional<SnippetFormatted> existing = snippetFormattedInterface.findByOriginalSnippetId(snippetId);
-        UUID formatId = existing.map(SnippetFormatted::getFormattedSnippetId).orElseGet(UUID::randomUUID);
-
-        FormatRequestDTO dto = new FormatRequestDTO(snippetId, formatId, snippet.getVersion(),
-                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), formatterRules);
-
-        ResponseEntity<UUID> response = engineService.format(dto, getToken(token));
-
-        if (!response.getStatusCode().is2xxSuccessful()) {
+        Snippet snippet =
+                snippetRepo
+                        .findById(snippetId)
+                        .orElseThrow(() -> new RuntimeException("Snippet not found"));
+        Optional<SnippetFormatted> existing =
+                snippetFormattedInterface.findByOriginalSnippetId(snippetId);
+        UUID formatId =
+                existing.map(SnippetFormatted::getFormattedSnippetId).orElseGet(UUID::randomUUID);
+        FormatRequestDTO dto = formatRequest(snippet, formatId, getOwnerId(token));
+        if (!engineService.format(dto, getToken(token)).getStatusCode().is2xxSuccessful()) {
             return SnippetStatus.FAILED;
         }
-
         if (existing.isEmpty()) {
             snippetFormattedInterface.save(new SnippetFormatted(snippetId, formatId));
         }
-
         return SnippetStatus.PASSED;
     }
+
+    private FormatRequestDTO formatRequest(Snippet snippet, UUID formatId, String ownerId) {
+        FormatterSupportedRules rules =
+                converter.convertToFormatterRules(
+                        ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.FORMATTING));
+        return new FormatRequestDTO(
+                snippet.getId(), formatId, snippet.getVersion(), languageOf(snippet), rules);
+    }
+
     public ValidationResult validateSnippet(SimpleRunSnippet dto, Jwt token) {
         ResponseEntity<ValidationResult> result = engineService.validate(dto, getToken(token));
         if (!result.getStatusCode().is2xxSuccessful() || result.getBody() == null) {
@@ -353,11 +432,18 @@ public class RuleService {
     }
 
     public ValidationResult analyzeSnippet(UUID snippetId, Jwt token) {
-        Snippet snippet = snippetRepo.findById(snippetId).orElseThrow(() -> new RuntimeException("Test not found"));
+        Snippet snippet =
+                snippetRepo
+                        .findById(snippetId)
+                        .orElseThrow(() -> new RuntimeException("Test not found"));
         List<Rule> rules = ruleRepository.findAllByOwnerIdAndType(getOwnerId(token), RuleType.LINT);
         LintSupportedRules lintRules = converter.convertToLintRules(rules);
-        LintRequestDTO dto = new LintRequestDTO(snippetId,
-                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion(), lintRules);
+        LintRequestDTO dto =
+                new LintRequestDTO(
+                        snippetId,
+                        SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                        snippet.getVersion(),
+                        lintRules);
         ResponseEntity<ValidationResult> result = engineService.analyze(dto, getToken(token));
         if (!result.getStatusCode().is2xxSuccessful() || result.getBody() == null) {
             throw new IllegalArgumentException("Snippet validation failed");
@@ -366,8 +452,15 @@ public class RuleService {
     }
 
     public ValidationResult convertToSimpleSnippetRunAndValidate(UUID snippetId, Jwt jwt) {
-        Snippet snippet = snippetRepo.findById(snippetId).orElseThrow(() -> new RuntimeException("Test not found"));
-        return validateSnippet(new SimpleRunSnippet(snippetId,
-                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion()), jwt);
+        Snippet snippet =
+                snippetRepo
+                        .findById(snippetId)
+                        .orElseThrow(() -> new RuntimeException("Test not found"));
+        return validateSnippet(
+                new SimpleRunSnippet(
+                        snippetId,
+                        SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                        snippet.getVersion()),
+                jwt);
     }
 }

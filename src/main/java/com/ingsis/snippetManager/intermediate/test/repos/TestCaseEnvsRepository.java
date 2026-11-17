@@ -10,5 +10,4 @@ import org.springframework.stereotype.Repository;
 public interface TestCaseEnvsRepository extends JpaRepository<TestCasesInput, UUID> {
 
     public void deleteAllByTestSnippet(TestSnippets testSnippet);
-
 }

@@ -9,8 +9,7 @@ public class UserRuleId implements Serializable {
     private String userId;
     private UUID ruleId;
 
-    public UserRuleId() {
-    }
+    public UserRuleId() {}
 
     public UserRuleId(String userId, UUID ruleSetId) {
         this.userId = userId;
@@ -19,10 +18,8 @@ public class UserRuleId implements Serializable {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (!(o instanceof UserRuleId that))
-            return false;
+        if (this == o) return true;
+        if (!(o instanceof UserRuleId that)) return false;
         return userId.equals(that.userId) && ruleId.equals(that.ruleId);
     }
 

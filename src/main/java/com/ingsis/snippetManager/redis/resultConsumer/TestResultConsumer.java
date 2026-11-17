@@ -26,9 +26,12 @@ public class TestResultConsumer extends RedisStreamConsumer<String> {
     private final TestResultHandlerService handler;
     private final ExecutorService executor = Executors.newFixedThreadPool(10);
 
-    public TestResultConsumer(@Value("${redis.streams.testResult}") String streamName,
-            @Value("${redis.groups.test}") String groupName, StringRedisTemplate redisTemplate,
-            ObjectMapper objectMapper, TestResultHandlerService handler) {
+    public TestResultConsumer(
+            @Value("${redis.streams.testResult}") String streamName,
+            @Value("${redis.groups.test}") String groupName,
+            StringRedisTemplate redisTemplate,
+            ObjectMapper objectMapper,
+            TestResultHandlerService handler) {
         super(streamName, groupName, redisTemplate);
         this.objectMapper = objectMapper;
         this.handler = handler;
@@ -36,22 +39,27 @@ public class TestResultConsumer extends RedisStreamConsumer<String> {
 
     @Override
     public void onMessage(@NotNull ObjectRecord<String, String> record) {
-        executor.submit(() -> {
-            try {
-                TestResultEvent event = objectMapper.readValue(record.getValue(), TestResultEvent.class);
+        executor.submit(
+                () -> {
+                    try {
+                        TestResultEvent event =
+                                objectMapper.readValue(record.getValue(), TestResultEvent.class);
 
-                handler.handle(event);
+                        handler.handle(event);
 
-            } catch (Exception e) {
-                logger.error("Error processing TestResultEvent", e);
-            }
-        });
+                    } catch (Exception e) {
+                        logger.error("Error processing TestResultEvent", e);
+                    }
+                });
     }
 
     @Override
-    public @NotNull StreamReceiver.StreamReceiverOptions<String, ObjectRecord<String, String>> options() {
-        return StreamReceiver.StreamReceiverOptions.builder().pollTimeout(java.time.Duration.ofSeconds(10))
-                .targetType(String.class).build();
+    public @NotNull StreamReceiver.StreamReceiverOptions<String, ObjectRecord<String, String>>
+            options() {
+        return StreamReceiver.StreamReceiverOptions.builder()
+                .pollTimeout(java.time.Duration.ofSeconds(10))
+                .targetType(String.class)
+                .build();
     }
 
     @PreDestroy

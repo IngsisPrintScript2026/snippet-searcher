@@ -55,8 +55,8 @@ public class TestStatus {
     public void setTestStatus(SnippetStatus testStatus) {
         this.testStatus = testStatus;
     }
+
     public void setSnippet(Snippet snippet) {
         this.snippet = snippet;
     }
-
 }

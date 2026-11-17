@@ -11,17 +11,14 @@ import java.util.UUID;
 @IdClass(UserRuleId.class)
 public class UserRule {
 
-    @Id
-    private String userId;
+    @Id private String userId;
 
-    @Id
-    private UUID ruleId;
+    @Id private UUID ruleId;
 
     @Enumerated(EnumType.STRING)
     private RuleType type;
 
-    public UserRule() {
-    }
+    public UserRule() {}
 
     public UserRule(String userId, UUID ruleId, RuleType type) {
         this.userId = userId;

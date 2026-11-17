@@ -21,14 +21,23 @@ import org.springframework.stereotype.Component;
 public class Converter {
 
     public Snippet convertToSnippet(RequestSnippetDTO snippetDTO) {
-        return new Snippet(UUID.randomUUID(), snippetDTO.name(), snippetDTO.description(), snippetDTO.language(),
+        return new Snippet(
+                UUID.randomUUID(),
+                snippetDTO.name(),
+                snippetDTO.description(),
+                snippetDTO.language(),
                 snippetDTO.version());
     }
 
     public Snippet convertFileToSnippet(RequestFileDTO fileDTO) {
-        return new Snippet(UUID.randomUUID(), fileDTO.name(), fileDTO.description(), fileDTO.language(),
+        return new Snippet(
+                UUID.randomUUID(),
+                fileDTO.name(),
+                fileDTO.description(),
+                fileDTO.language(),
                 fileDTO.version());
     }
+
     public FormatterSupportedRules convertToFormatterRules(List<Rule> rules) {
         return new FormatterSupportedRules(toPrintScriptConfig(rules, RuleType.FORMATTING));
     }
@@ -38,8 +47,8 @@ public class Converter {
     }
 
     /**
-     * The user's active rules as PrintScript config (key -> typed value). A rule
-     * whose value does not fit its kind is left out instead of breaking the run.
+     * The user's active rules as PrintScript config (key -> typed value). A rule whose value does
+     * not fit its kind is left out instead of breaking the run.
      */
     static Map<String, Object> toPrintScriptConfig(List<Rule> rules, RuleType type) {
         Map<String, Object> config = new LinkedHashMap<>();
@@ -48,10 +57,13 @@ public class Converter {
                 continue;
             }
             Optional<RuleDefinition> definition = RuleCatalog.find(type, rule.getName());
-            RuleKind kind = definition.map(RuleDefinition::kind)
-                    .orElseGet(() -> RuleCatalog.inferKind(rule.getValue()));
+            RuleKind kind =
+                    definition
+                            .map(RuleDefinition::kind)
+                            .orElseGet(() -> RuleCatalog.inferKind(rule.getValue()));
             List<String> options = definition.map(RuleDefinition::options).orElse(List.of());
-            RuleCatalog.parse(kind, options, rule.getValue()).ifPresent(value -> config.put(rule.getName(), value));
+            RuleCatalog.parse(kind, options, rule.getValue())
+                    .ifPresent(value -> config.put(rule.getName(), value));
         }
         return config;
     }

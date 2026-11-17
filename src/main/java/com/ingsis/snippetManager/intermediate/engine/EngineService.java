@@ -37,26 +37,33 @@ public class EngineService {
     private final RestTemplate restTemplate;
     private final AssetService assetService;
 
-    public EngineService(@Value("${engine.service.base-url}") String engine, AssetService assetService) {
+    public EngineService(
+            @Value("${engine.service.base-url}") String engine, AssetService assetService) {
         this.engineUrl = engine;
         this.restTemplate = new RestTemplate();
         this.assetService = assetService;
     }
 
+    /** JSON request carrying the user's token: the engine checks it too. */
+    private static <T> HttpEntity<T> json(T body, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        return new HttpEntity<>(body, headers);
+    }
+
     private <T, R> ResponseEntity<R> post(String path, T body, String token, Class<R> clazz) {
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(token);
-
-            HttpEntity<T> request = new HttpEntity<>(body, headers);
-
-            ResponseEntity<R> response = restTemplate.postForEntity(engineUrl + path, request, clazz);
-
-            return ResponseEntity.ok(response.getBody());
-
+            return ResponseEntity.ok(
+                    restTemplate
+                            .postForEntity(engineUrl + path, json(body, token), clazz)
+                            .getBody());
         } catch (HttpClientErrorException e) {
-            logger.error("Engine error: {} - Status {} - URL {}", e.getMessage(), e.getStatusCode(), engineUrl + path);
+            logger.error(
+                    "Engine error: {} - Status {} - URL {}",
+                    e.getMessage(),
+                    e.getStatusCode(),
+                    engineUrl + path);
             return ResponseEntity.status(e.getStatusCode()).build();
 
         } catch (Exception e) {
@@ -76,6 +83,7 @@ public class EngineService {
     public ResponseEntity<ValidationResult> analyze(LintRequestDTO dto, String token) {
         return post("/run/analyze", dto, token, ValidationResult.class);
     }
+
     public ResponseEntity<ValidationResult> validate(SimpleRunSnippet dto, String token) {
         return post("/run/validate", dto, token, ValidationResult.class);
     }
@@ -86,48 +94,50 @@ public class EngineService {
 
     // ---- Interactive execution (US #10) ----
 
-    public ResponseEntity<StartInteractiveResponse> startInteractive(StartInteractiveRequest dto, String token) {
-        return interactive(HttpMethod.POST, "/run/interactive", dto, token, StartInteractiveResponse.class);
+    public ResponseEntity<StartInteractiveResponse> startInteractive(
+            StartInteractiveRequest dto, String token) {
+        return interactive(
+                HttpMethod.POST,
+                "/run/interactive",
+                json(dto, token),
+                StartInteractiveResponse.class);
     }
 
-    public ResponseEntity<InteractiveEventsResponse> interactiveEvents(String sessionId, long from, String token) {
-        return interactive(HttpMethod.GET, "/run/interactive/" + sessionId + "/events?from=" + from, null, token,
+    public ResponseEntity<InteractiveEventsResponse> interactiveEvents(
+            String sessionId, long from, String token) {
+        return interactive(
+                HttpMethod.GET,
+                "/run/interactive/" + sessionId + "/events?from=" + from,
+                json(null, token),
                 InteractiveEventsResponse.class);
     }
 
-    public ResponseEntity<Void> interactiveInput(String sessionId, InteractiveInputRequest dto, String token) {
-        return interactive(HttpMethod.POST, "/run/interactive/" + sessionId + "/input", dto, token, Void.class);
+    public ResponseEntity<Void> interactiveInput(
+            String sessionId, InteractiveInputRequest dto, String token) {
+        return interactive(
+                HttpMethod.POST,
+                "/run/interactive/" + sessionId + "/input",
+                json(dto, token),
+                Void.class);
     }
 
     /**
-     * Unlike {@link #post}, keeps the engine's status and answers 503 when the
-     * engine can't be reached, so the UI knows it must keep its queued inputs and
-     * retry until the engine is back.
+     * Unlike {@link #post}, keeps the engine's status and answers 503 when the engine can't be
+     * reached, so the UI knows it must keep its queued inputs and retry until the engine is back.
      */
-    private <T, R> ResponseEntity<R> interactive(HttpMethod method, String path, T body, String token, Class<R> clazz) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(token);
+    private <R> ResponseEntity<R> interactive(
+            HttpMethod method, String path, HttpEntity<?> request, Class<R> clazz) {
         try {
-            ResponseEntity<R> response = restTemplate.exchange(engineUrl + path, method,
-                    new HttpEntity<>(body, headers), clazz);
+            ResponseEntity<R> response =
+                    restTemplate.exchange(engineUrl + path, method, request, clazz);
             return ResponseEntity.status(response.getStatusCode()).body(response.getBody());
         } catch (HttpStatusCodeException e) {
-            logger.warn("Engine interactive error {} - URL {}", e.getStatusCode(), engineUrl + path);
+            logger.warn(
+                    "Engine interactive error {} - URL {}", e.getStatusCode(), engineUrl + path);
             return ResponseEntity.status(e.getStatusCode()).build();
         } catch (ResourceAccessException e) {
             logger.warn("Engine unreachable for interactive execution - URL {}", engineUrl + path);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        }
-    }
-
-    private UUID saveSnippet(UUID snippetId, UUID formatId, String formattedContent) {
-        try {
-            assetService.saveOriginalSnippet(snippetId, formatId);
-            assetService.saveSnippet(snippetId, formattedContent);
-            return snippetId;
-        } catch (Exception e) {
-            return formatId;
         }
     }
 }

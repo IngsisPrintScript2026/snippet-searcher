@@ -32,8 +32,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * US #10 through snippet-service: only users with access can run, and the
- * engine gets the snippet data.
+ * US #10 through snippet-service: only users with access can run, and the engine gets the snippet
+ * data.
  */
 class InteractiveProxyTest {
 
@@ -41,28 +41,42 @@ class InteractiveProxyTest {
     private final UserPermissionService permissions = mock(UserPermissionService.class);
     private final EngineService engineService = mock(EngineService.class);
 
-    private final SnippetService service = new SnippetService(repository, mock(AssetService.class),
-            mock(RuleService.class), permissions, mock(TestingService.class), mock(AuthenticationService.class),
-            engineService, mock(SnippetFormattedInterface.class));
+    private final SnippetService service =
+            new SnippetService(
+                    repository,
+                    mock(AssetService.class),
+                    mock(RuleService.class),
+                    permissions,
+                    mock(TestingService.class),
+                    mock(AuthenticationService.class),
+                    engineService,
+                    mock(SnippetFormattedInterface.class));
 
-    private final Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("reader").issuedAt(Instant.now())
-            .expiresAt(Instant.now().plusSeconds(60)).build();
+    private final Jwt jwt =
+            Jwt.withTokenValue("token")
+                    .header("alg", "none")
+                    .subject("reader")
+                    .issuedAt(Instant.now())
+                    .expiresAt(Instant.now().plusSeconds(60))
+                    .build();
 
     private final Snippet snippet = new Snippet(UUID.randomUUID(), "s", "", "printscript", "1.1");
 
     @Test
     void sharedUserCanStartAndEngineReceivesStoredLanguageAndVersion() {
-        when(permissions.getUserSnippets("reader", AuthorizationActions.ALL, "token")).thenReturn(List.of());
+        when(permissions.getUserSnippets("reader", AuthorizationActions.ALL, "token"))
+                .thenReturn(List.of());
         when(permissions.getUserSnippets("reader", AuthorizationActions.READ, "token"))
                 .thenReturn(List.of(snippet.getId()));
         when(repository.findById(snippet.getId())).thenReturn(Optional.of(snippet));
         when(engineService.startInteractive(any(), eq("token")))
                 .thenReturn(ResponseEntity.ok(new StartInteractiveResponse("session-1")));
 
-        ResponseEntity<StartInteractiveResponse> response = service.startInteractive(snippet.getId(), jwt,
-                Map.of("K", "v"));
+        ResponseEntity<StartInteractiveResponse> response =
+                service.startInteractive(snippet.getId(), jwt, Map.of("K", "v"));
 
-        ArgumentCaptor<StartInteractiveRequest> sent = ArgumentCaptor.forClass(StartInteractiveRequest.class);
+        ArgumentCaptor<StartInteractiveRequest> sent =
+                ArgumentCaptor.forClass(StartInteractiveRequest.class);
         verify(engineService).startInteractive(sent.capture(), eq("token"));
         assertEquals("session-1", response.getBody().sessionId());
         assertEquals(SupportedLanguage.PRINTSCRIPT, sent.getValue().language());
@@ -74,8 +88,12 @@ class InteractiveProxyTest {
     void userWithoutAccessCanNotRunInteractivelyNorExecute() {
         when(permissions.getUserSnippets(eq("reader"), any(), eq("token"))).thenReturn(List.of());
 
-        assertThrows(NoSuchElementException.class, () -> service.startInteractive(snippet.getId(), jwt, Map.of()));
-        assertThrows(NoSuchElementException.class, () -> service.execute(snippet.getId(), jwt, List.of(), Map.of()));
+        assertThrows(
+                NoSuchElementException.class,
+                () -> service.startInteractive(snippet.getId(), jwt, Map.of()));
+        assertThrows(
+                NoSuchElementException.class,
+                () -> service.execute(snippet.getId(), jwt, List.of(), Map.of()));
         verify(engineService, never()).startInteractive(any(), any());
         verify(engineService, never()).execute(any(), any());
     }

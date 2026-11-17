@@ -53,10 +53,16 @@ public class TestingService {
 
     private static final Logger logger = LoggerFactory.getLogger(TestingService.class);
 
-    public TestingService(SnippetRepo snippetRepo, AssetService assetService, TestRepo testRepo,
-            UserPermissionService userPermissionService, TestRequestProducer testRequestProducer,
-            EngineService engineService, TestCaseExpectedOutputRepository outputRepository,
-            TestCasesInputRepository inputRepository, TestCaseEnvsRepository envsRepository) {
+    public TestingService(
+            SnippetRepo snippetRepo,
+            AssetService assetService,
+            TestRepo testRepo,
+            UserPermissionService userPermissionService,
+            TestRequestProducer testRequestProducer,
+            EngineService engineService,
+            TestCaseExpectedOutputRepository outputRepository,
+            TestCasesInputRepository inputRepository,
+            TestCaseEnvsRepository envsRepository) {
         this.snippetRepo = snippetRepo;
         this.assetService = assetService;
         this.testRepo = testRepo;
@@ -76,75 +82,88 @@ public class TestingService {
         return jwt.getClaimAsString("sub");
     }
 
-    private boolean validateSnippet(String subject, UUID snippetId, AuthorizationActions authorizationActions,
+    private boolean validateSnippet(
+            String subject,
+            UUID snippetId,
+            AuthorizationActions authorizationActions,
             String token) {
-        return userPermissionService.getUserSnippets(subject, authorizationActions, token).contains(snippetId);
+        return userPermissionService
+                .getUserSnippets(subject, authorizationActions, token)
+                .contains(snippetId);
     }
 
     @Transactional
     protected TestSnippets createTestSnippets(TestDTO testDTO) {
-        TestSnippets testSnippets = new TestSnippets(UUID.randomUUID(), testDTO.name(), testDTO.snippetId());
-
-        for (String input : testDTO.inputs()) {
-            testSnippets.getInputs().add(new TestCasesInput(UUID.randomUUID(), input, testSnippets));
-        }
-
-        for (String output : testDTO.expectedOutputs()) {
-            testSnippets.getExpectedOutputs().add(new TestCaseExpectedOutput(UUID.randomUUID(), output, testSnippets));
-        }
-        Map<String, String> uniqueEnvs = new LinkedHashMap<>();
-        testDTO.envs().forEach((k, v) -> {
-            if (!uniqueEnvs.containsKey(k)) {
-                uniqueEnvs.put(k, v);
-            }
-        });
-
-        for (Map.Entry<String, String> entry : uniqueEnvs.entrySet()) {
-            testSnippets.getEnvs()
-                    .add(new TestCaseEnvs(UUID.randomUUID(), entry.getKey(), entry.getValue(), testSnippets));
-        }
-
+        TestSnippets testSnippets =
+                new TestSnippets(UUID.randomUUID(), testDTO.name(), testDTO.snippetId());
+        fill(testSnippets, testDTO.inputs(), testDTO.expectedOutputs(), testDTO.envs());
         return testRepo.save(testSnippets);
     }
+
     @Transactional
     public TestSnippets updateTest(UpdateDTO dto) {
-        TestSnippets existing = testRepo.findById(dto.testId())
-                .orElseThrow(() -> new EntityNotFoundException("Test not found"));
+        TestSnippets existing =
+                testRepo.findById(dto.testId())
+                        .orElseThrow(() -> new EntityNotFoundException("Test not found"));
         existing.getInputs().clear();
         existing.getExpectedOutputs().clear();
         existing.getEnvs().clear();
-        for (String input : dto.inputs()) {
-            existing.getInputs().add(new TestCasesInput(UUID.randomUUID(), input, existing));
-        }
-        for (String output : dto.outputs()) {
-            existing.getExpectedOutputs().add(new TestCaseExpectedOutput(UUID.randomUUID(), output, existing));
-        }
-        Map<String, String> uniqueEnvs = new LinkedHashMap<>();
-        dto.envs().forEach((k, v) -> {
-            if (!uniqueEnvs.containsKey(k)) {
-                uniqueEnvs.put(k, v);
-            }
-        });
-        for (Map.Entry<String, String> entry : uniqueEnvs.entrySet()) {
-            existing.getEnvs().add(new TestCaseEnvs(UUID.randomUUID(), entry.getKey(), entry.getValue(), existing));
-        }
+        fill(existing, dto.inputs(), dto.outputs(), dto.envs());
         if (dto.name() != null) {
             existing.setName(dto.name());
         }
         return testRepo.save(existing);
     }
 
+    /** Inputs and outputs keep their order (US #8); a repeated env key keeps its first value. */
+    private static void fill(
+            TestSnippets test,
+            List<String> inputs,
+            List<String> outputs,
+            Map<String, String> envs) {
+        for (String input : inputs) {
+            test.getInputs().add(new TestCasesInput(UUID.randomUUID(), input, test));
+        }
+        for (String output : outputs) {
+            test.getExpectedOutputs()
+                    .add(new TestCaseExpectedOutput(UUID.randomUUID(), output, test));
+        }
+        Map<String, String> uniqueEnvs = new LinkedHashMap<>();
+        envs.forEach(uniqueEnvs::putIfAbsent);
+        uniqueEnvs.forEach(
+                (key, value) ->
+                        test.getEnvs().add(new TestCaseEnvs(UUID.randomUUID(), key, value, test)));
+    }
+
+    private static List<String> inputsOf(TestSnippets test) {
+        return test.getInputs().stream().map(TestCasesInput::getInputUrl).toList();
+    }
+
+    private static List<String> outputsOf(TestSnippets test) {
+        return test.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput).toList();
+    }
+
+    private static Map<String, String> envsOf(TestSnippets test) {
+        return test.getEnvs() == null
+                ? Map.of()
+                : test.getEnvs().stream()
+                        .collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
+    }
+
     @Transactional
     public void deleteTest(UUID testId) {
-        TestSnippets testToDelete = testRepo.findById(testId)
-                .orElseThrow(() -> new EntityNotFoundException("Test not found"));
+        TestSnippets testToDelete =
+                testRepo.findById(testId)
+                        .orElseThrow(() -> new EntityNotFoundException("Test not found"));
         testRepo.delete(testToDelete);
     }
 
     @Transactional
     public String deleteTestsBySnippet(UUID snippetId) {
-        Snippet snippet = snippetRepo.findByIdWithTestStatus(snippetId)
-                .orElseThrow(() -> new EntityNotFoundException("Snippet not found"));
+        Snippet snippet =
+                snippetRepo
+                        .findByIdWithTestStatus(snippetId)
+                        .orElseThrow(() -> new EntityNotFoundException("Snippet not found"));
 
         snippet.getTestStatusList().clear();
         testRepo.deleteAll(testRepo.findAllBySnippetId(snippetId));
@@ -154,11 +173,21 @@ public class TestingService {
     /** Each test comes with the result of its last automatic run (US #16). */
     public List<GetTestDTO> getTestsBySnippetId(UUID snippetId) {
         List<TestSnippets> tests = testRepo.findAllBySnippetId(snippetId);
-        Map<UUID, SnippetStatus> lastResults = snippetRepo.findByIdWithTestStatus(snippetId)
-                .map(snippet -> snippet.getTestStatusList().stream()
-                        .collect(Collectors.toMap(TestStatus::getTestId, TestStatus::getTestStatus, (a, b) -> b)))
-                .orElse(Map.of());
-        return tests.stream().map(test -> convertToGetDTO(test, lastResults.get(test.getId()))).toList();
+        Map<UUID, SnippetStatus> lastResults =
+                snippetRepo
+                        .findByIdWithTestStatus(snippetId)
+                        .map(
+                                snippet ->
+                                        snippet.getTestStatusList().stream()
+                                                .collect(
+                                                        Collectors.toMap(
+                                                                TestStatus::getTestId,
+                                                                TestStatus::getTestStatus,
+                                                                (a, b) -> b)))
+                        .orElse(Map.of());
+        return tests.stream()
+                .map(test -> convertToGetDTO(test, lastResults.get(test.getId())))
+                .toList();
     }
 
     public GetTestDTO convertToGetDTO(TestSnippets updated) {
@@ -166,45 +195,59 @@ public class TestingService {
     }
 
     private GetTestDTO convertToGetDTO(TestSnippets updated, SnippetStatus status) {
-        List<String> inputs = updated.getInputs().stream().map(TestCasesInput::getInputUrl).toList();
-        List<String> outputs = updated.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput).toList();
-        Map<String, String> envs = updated.getEnvs() == null
-                ? Map.of()
-                : updated.getEnvs().stream().collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
-        return new GetTestDTO(updated.getId(), updated.getSnippetId(), updated.getName(), inputs, outputs, envs,
+        return new GetTestDTO(
+                updated.getId(),
+                updated.getSnippetId(),
+                updated.getName(),
+                inputsOf(updated),
+                outputsOf(updated),
+                envsOf(updated),
                 status);
     }
 
     @Transactional
     public TestResponseDTO runTestCase(TestToRunDTO testToRunDTO, Jwt jwt) {
-        if (!validateSnippet(getOwnerId(jwt), testToRunDTO.snippetId(), AuthorizationActions.ALL, getToken(jwt))
-                && !validateSnippet(getOwnerId(jwt), testToRunDTO.snippetId(), AuthorizationActions.READ,
-                        getToken(jwt))) {
+        if (!canRead(testToRunDTO.snippetId(), jwt)) {
             throw new RuntimeException("Snippet validation failed");
         }
-        TestSnippets testCase = testRepo.findById(testToRunDTO.testCaseId())
-                .orElseThrow(() -> new RuntimeException("TestCase not found"));
-        Snippet snippet = snippetRepo.findById(testToRunDTO.snippetId())
-                .orElseThrow(() -> new RuntimeException("Snippet not found"));
-        String snippetContent = assetService.getSnippet(testCase.getSnippetId()).getBody();
-        if (snippetContent == null || snippetContent.isBlank()) {
-            throw new RuntimeException("Snippet content is empty");
-        }
-        List<String> inputs = testCase.getInputs().stream().map(TestCasesInput::getInputUrl).toList();
-        List<String> expectedOutputs = testCase.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput)
-                .toList();
-        Map<String, String> envs = testCase.getEnvs().stream()
-                .collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
-        TestRequestDTO request = new TestRequestDTO(testCase.getSnippetId(), inputs, expectedOutputs,
-                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion(), envs);
-
-        ResponseEntity<TestResponseDTO> engineResponse = engineService.test(request, getToken(jwt));
-
+        TestSnippets testCase =
+                testRepo.findById(testToRunDTO.testCaseId())
+                        .orElseThrow(() -> new RuntimeException("TestCase not found"));
+        Snippet snippet =
+                snippetRepo
+                        .findById(testToRunDTO.snippetId())
+                        .orElseThrow(() -> new RuntimeException("Snippet not found"));
+        requireContent(testCase.getSnippetId());
+        ResponseEntity<TestResponseDTO> engineResponse =
+                engineService.test(testRequest(testCase, snippet), getToken(jwt));
         if (!engineResponse.getStatusCode().is2xxSuccessful()) {
             throw new RuntimeException("Engine failed: " + engineResponse.getStatusCode());
         }
-
         return engineResponse.getBody();
+    }
+
+    private void requireContent(UUID snippetId) {
+        String content = assetService.getSnippet(snippetId).getBody();
+        if (content == null || content.isBlank()) {
+            throw new RuntimeException("Snippet content is empty");
+        }
+    }
+
+    private static TestRequestDTO testRequest(TestSnippets test, Snippet snippet) {
+        return new TestRequestDTO(
+                test.getSnippetId(),
+                inputsOf(test),
+                outputsOf(test),
+                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                snippet.getVersion(),
+                envsOf(test));
+    }
+
+    /** Owners and users it was shared with can read the snippet and its tests (US #7). */
+    private boolean canRead(UUID snippetId, Jwt jwt) {
+        return validateSnippet(getOwnerId(jwt), snippetId, AuthorizationActions.ALL, getToken(jwt))
+                || validateSnippet(
+                        getOwnerId(jwt), snippetId, AuthorizationActions.READ, getToken(jwt));
     }
 
     public TestSnippets getTest(UUID testId) {
@@ -213,7 +256,8 @@ public class TestingService {
 
     @Transactional
     public TestSnippets createTestSnippets(TestDTO testDTO, Jwt jwt) {
-        if (!validateSnippet(getOwnerId(jwt), testDTO.snippetId(), AuthorizationActions.ALL, getToken(jwt))) {
+        if (!validateSnippet(
+                getOwnerId(jwt), testDTO.snippetId(), AuthorizationActions.ALL, getToken(jwt))) {
             throw new RuntimeException("Snippet validation failed");
         }
         return createTestSnippets(testDTO);
@@ -221,15 +265,15 @@ public class TestingService {
 
     @Transactional
     public TestSnippets updateTest(UpdateDTO dto, Jwt jwt) {
-        if (!validateSnippet(getOwnerId(jwt), dto.snippetId(), AuthorizationActions.ALL, getToken(jwt))) {
+        if (!validateSnippet(
+                getOwnerId(jwt), dto.snippetId(), AuthorizationActions.ALL, getToken(jwt))) {
             throw new SecurityException("Snippet validation failed");
         }
         return updateTest(dto);
     }
 
     public List<GetTestDTO> getTestsBySnippetIds(UUID snippetId, Jwt jwt) {
-        if (!validateSnippet(getOwnerId(jwt), snippetId, AuthorizationActions.ALL, getToken(jwt))
-                && !validateSnippet(getOwnerId(jwt), snippetId, AuthorizationActions.READ, getToken(jwt))) {
+        if (!canRead(snippetId, jwt)) {
             throw new RuntimeException("Snippet validation failed");
         }
         return getTestsBySnippetId(snippetId);
@@ -249,28 +293,39 @@ public class TestingService {
     }
 
     /**
-     * US #16: every test of the snippet is sent to the engine and stays PENDING
-     * until its result comes back (TestResultConsumer).
+     * US #16: every test of the snippet is sent to the engine and stays PENDING until its result
+     * comes back (TestResultConsumer).
      */
     @Transactional
     public void runAllTestsForSnippet(UUID snippetId, String ownerId) {
         List<TestSnippets> testCases = testRepo.findAllBySnippetId(snippetId);
-        Snippet snippet = snippetRepo.findById(snippetId).orElseThrow(() -> new RuntimeException("Snippet not found"));
+        Snippet snippet =
+                snippetRepo
+                        .findById(snippetId)
+                        .orElseThrow(() -> new RuntimeException("Snippet not found"));
         if (testCases.isEmpty()) {
             return;
         }
         for (TestSnippets test : testCases) {
-            List<String> inputs = test.getInputs().stream().map(TestCasesInput::getInputUrl).toList();
-            List<String> expected = test.getExpectedOutputs().stream().map(TestCaseExpectedOutput::getOutput).toList();
-            Map<String, String> envs = test.getEnvs().stream()
-                    .collect(Collectors.toMap(TestCaseEnvs::getKey, TestCaseEnvs::getValue));
             snippet.addOrUpdateTestStatus(test.getId(), SnippetStatus.PENDING);
-            TestRequestEvent event = new TestRequestEvent(ownerId, test.getId(), snippetId,
-                    SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), snippet.getVersion(), inputs,
-                    expected, envs);
-            logger.info("Publishing test execution request for testId {} and snippetId {}", test.getId(), snippetId);
-            testRequestProducer.publish(event);
+            logger.info(
+                    "Publishing test execution request for testId {} and snippetId {}",
+                    test.getId(),
+                    snippetId);
+            testRequestProducer.publish(testEvent(ownerId, test, snippet));
         }
         snippetRepo.save(snippet);
+    }
+
+    private static TestRequestEvent testEvent(String ownerId, TestSnippets test, Snippet snippet) {
+        return new TestRequestEvent(
+                ownerId,
+                test.getId(),
+                snippet.getId(),
+                SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                snippet.getVersion(),
+                inputsOf(test),
+                outputsOf(test),
+                envsOf(test));
     }
 }

@@ -39,10 +39,17 @@ class TestingServiceTest {
     private final TestRepo testRepo = mock(TestRepo.class);
     private final TestRequestProducer producer = mock(TestRequestProducer.class);
 
-    private final TestingService service = new TestingService(snippetRepo, mock(AssetService.class), testRepo,
-            mock(UserPermissionService.class), producer, mock(EngineService.class),
-            mock(TestCaseExpectedOutputRepository.class), mock(TestCasesInputRepository.class),
-            mock(TestCaseEnvsRepository.class));
+    private final TestingService service =
+            new TestingService(
+                    snippetRepo,
+                    mock(AssetService.class),
+                    testRepo,
+                    mock(UserPermissionService.class),
+                    producer,
+                    mock(EngineService.class),
+                    mock(TestCaseExpectedOutputRepository.class),
+                    mock(TestCasesInputRepository.class),
+                    mock(TestCaseEnvsRepository.class));
 
     private final UUID snippetId = UUID.randomUUID();
     private final Snippet snippet = new Snippet(snippetId, "s", "", "printscript", "1.0");
@@ -58,7 +65,14 @@ class TestingServiceTest {
         when(testRepo.findById(existing.getId())).thenReturn(Optional.of(existing));
         when(testRepo.save(existing)).thenReturn(existing);
 
-        service.updateTest(new UpdateDTO(existing.getId(), snippetId, "t", List.of(), List.of(), Map.of("NEW", "2")));
+        service.updateTest(
+                new UpdateDTO(
+                        existing.getId(),
+                        snippetId,
+                        "t",
+                        List.of(),
+                        List.of(),
+                        Map.of("NEW", "2")));
 
         assertEquals(1, existing.getEnvs().size());
         assertEquals("NEW", existing.getEnvs().get(0).getKey());
@@ -100,11 +114,13 @@ class TestingServiceTest {
 
         service.runAllTestsForSnippet(snippetId, "ana");
 
-        ArgumentCaptor<TestRequestEvent> published = ArgumentCaptor.forClass(TestRequestEvent.class);
+        ArgumentCaptor<TestRequestEvent> published =
+                ArgumentCaptor.forClass(TestRequestEvent.class);
         verify(producer, times(2)).publish(published.capture());
         assertEquals(tests.get(0).getId(), published.getAllValues().get(0).testId());
         assertEquals(2, snippet.getTestStatusList().size());
-        snippet.getTestStatusList().forEach(status -> assertEquals(SnippetStatus.PENDING, status.getTestStatus()));
+        snippet.getTestStatusList()
+                .forEach(status -> assertEquals(SnippetStatus.PENDING, status.getTestStatus()));
         verify(snippetRepo).save(snippet);
     }
 }

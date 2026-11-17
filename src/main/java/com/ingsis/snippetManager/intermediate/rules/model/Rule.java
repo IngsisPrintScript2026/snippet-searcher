@@ -11,9 +11,7 @@ import java.util.UUID;
 @Entity
 public class Rule {
 
-    @Id
-    @GeneratedValue
-    private UUID id;
+    @Id @GeneratedValue private UUID id;
 
     @Column(nullable = false)
     private String name;
@@ -32,8 +30,7 @@ public class Rule {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean active;
 
-    public Rule() {
-    }
+    public Rule() {}
 
     public Rule(String name, String value, String ownerId, RuleType type) {
         this.name = name;
@@ -45,15 +42,19 @@ public class Rule {
     public UUID getId() {
         return id;
     }
+
     public String getName() {
         return name;
     }
+
     public String getValue() {
         return value;
     }
+
     public String getOwnerId() {
         return ownerId;
     }
+
     public RuleType getType() {
         return type;
     }

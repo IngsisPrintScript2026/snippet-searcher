@@ -4,6 +4,9 @@ import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.Supported
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.FormatterSupportedRules;
 import java.util.UUID;
 
-public record FormatRequestDTO(UUID snippetId, UUID formatId, String version, SupportedLanguage language,
-        FormatterSupportedRules formatterSupportedRules) {
-}
+public record FormatRequestDTO(
+        UUID snippetId,
+        UUID formatId,
+        String version,
+        SupportedLanguage language,
+        FormatterSupportedRules formatterSupportedRules) {}

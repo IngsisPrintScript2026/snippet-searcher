@@ -85,22 +85,6 @@ bootRun {
    Testing / Coverage
    ======================= */
 
-tasks.named('test') {
-	useJUnitPlatform()
-	finalizedBy tasks.jacocoTestReport
-}
-
-jacoco {
-	toolVersion = "0.8.10"
-}
-
-jacocoTestReport {
-	dependsOn tasks.test
-	reports {
-		xml.required = true
-		html.required = true
-	}
-}
 
 /* =======================
    Hooks / Quality
@@ -123,17 +107,10 @@ tasks.named("build") {
 	dependsOn("installGitHooks")
 }
 
-spotless {
-	java {
-		target 'src/**/*.java'
-		eclipse().configFile("config/eclipse-java-style.xml")
-		importOrder()
-		removeUnusedImports()
-		lineEndings = 'UNIX'
-	}
-}
+/* =======================
+   Calidad: formato, Checkstyle y cobertura >= 80 % (como PrintScript)
+   ======================= */
 
-checkstyle {
-	toolVersion = '10.12.0'
-	configFile = file("$rootDir/config/checkstyle/checkstyle.xml")
-}
+// Sin lógica: configuración de Spring/Redis y DTOs (records).
+ext.coverageExcludes = ['**/SecurityConfig*', '**/config/**', '**/*Config.class', '**/dto/**']
+apply from: 'gradle/quality.gradle'

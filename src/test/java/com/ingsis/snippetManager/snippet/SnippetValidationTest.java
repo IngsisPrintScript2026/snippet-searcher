@@ -35,13 +35,11 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/**
- * US #1-#4 (parser errors reach the user) and US #6 (lint violations in the
- * detail).
- */
+/** US #1-#4 (parser errors reach the user) and US #6 (lint violations in the detail). */
 class SnippetValidationTest {
 
-    private static final String PARSER_ERROR = "Type mismatch: expected number but got string at line 1, column 17";
+    private static final String PARSER_ERROR =
+            "Type mismatch: expected number but got string at line 1, column 17";
 
     private final SnippetRepo repository = mock(SnippetRepo.class);
     private final AssetService assetService = mock(AssetService.class);
@@ -50,20 +48,36 @@ class SnippetValidationTest {
     private final TestingService testingService = mock(TestingService.class);
     private final AuthenticationService authentication = mock(AuthenticationService.class);
 
-    private final SnippetService service = new SnippetService(repository, assetService, ruleService, permissions,
-            testingService, authentication, mock(EngineService.class), mock(SnippetFormattedInterface.class));
+    private final SnippetService service =
+            new SnippetService(
+                    repository,
+                    assetService,
+                    ruleService,
+                    permissions,
+                    testingService,
+                    authentication,
+                    mock(EngineService.class),
+                    mock(SnippetFormattedInterface.class));
 
-    private final Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-1").issuedAt(Instant.now())
-            .expiresAt(Instant.now().plusSeconds(60)).build();
+    private final Jwt jwt =
+            Jwt.withTokenValue("token")
+                    .header("alg", "none")
+                    .subject("user-1")
+                    .issuedAt(Instant.now())
+                    .expiresAt(Instant.now().plusSeconds(60))
+                    .build();
 
     @Test
     void createRejectsInvalidSnippetWithParserErrorAndDoesNotSaveIt() {
         Snippet snippet = new Snippet(UUID.randomUUID(), "bad", "", "printscript", "1.0");
-        when(permissions.createUser(anyString(), any(), any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
-        when(ruleService.validateSnippet(any(), any())).thenReturn(new ValidationResult(PARSER_ERROR, false));
+        when(permissions.createUser(anyString(), any(), any(), anyString()))
+                .thenReturn(ResponseEntity.ok("ok"));
+        when(ruleService.validateSnippet(any(), any()))
+                .thenReturn(new ValidationResult(PARSER_ERROR, false));
 
-        SnippetResponseDTO response = service.createSnippet(snippet, jwt, AuthorizationActions.ALL,
-                "let a: number = \"x\";");
+        SnippetResponseDTO response =
+                service.createSnippet(
+                        snippet, jwt, AuthorizationActions.ALL, "let a: number = \"x\";");
 
         assertEquals("FAILED", response.status());
         assertEquals(PARSER_ERROR, response.error());
@@ -74,10 +88,13 @@ class SnippetValidationTest {
     @Test
     void createValidSnippetEnqueuesLint() {
         Snippet snippet = new Snippet(UUID.randomUUID(), "ok", "", "printscript", "1.0");
-        when(permissions.createUser(anyString(), any(), any(), anyString())).thenReturn(ResponseEntity.ok("ok"));
-        when(ruleService.validateSnippet(any(), any())).thenReturn(new ValidationResult(null, true));
+        when(permissions.createUser(anyString(), any(), any(), anyString()))
+                .thenReturn(ResponseEntity.ok("ok"));
+        when(ruleService.validateSnippet(any(), any()))
+                .thenReturn(new ValidationResult(null, true));
 
-        SnippetResponseDTO response = service.createSnippet(snippet, jwt, AuthorizationActions.ALL, "println(1);");
+        SnippetResponseDTO response =
+                service.createSnippet(snippet, jwt, AuthorizationActions.ALL, "println(1);");
 
         assertEquals("PENDING", response.status());
         assertNull(response.error());
@@ -91,12 +108,18 @@ class SnippetValidationTest {
         when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token"))
                 .thenReturn(List.of(stored.getId()));
         when(repository.findById(stored.getId())).thenReturn(Optional.of(stored));
-        when(ruleService.validateSnippet(any(), any())).thenReturn(new ValidationResult(PARSER_ERROR, false));
+        when(ruleService.validateSnippet(any(), any()))
+                .thenReturn(new ValidationResult(PARSER_ERROR, false));
 
-        SnippetResponseDTO response = service.updateSnippet(stored.getId(), jwt,
-                new Snippet("s", "", "printscript", "1.1"), "const x: boolean = 1;");
+        SnippetResponseDTO response =
+                service.updateSnippet(
+                        stored.getId(),
+                        jwt,
+                        new Snippet("s", "", "printscript", "1.1"),
+                        "const x: boolean = 1;");
 
-        ArgumentCaptor<SimpleRunSnippet> validated = ArgumentCaptor.forClass(SimpleRunSnippet.class);
+        ArgumentCaptor<SimpleRunSnippet> validated =
+                ArgumentCaptor.forClass(SimpleRunSnippet.class);
         verify(ruleService).validateSnippet(validated.capture(), eq(jwt));
         assertEquals("1.1", validated.getValue().version());
         assertEquals(SupportedLanguage.PRINTSCRIPT, validated.getValue().language());
@@ -112,25 +135,36 @@ class SnippetValidationTest {
 
     @Test
     void updateWithoutOwnershipIsForbidden() {
-        when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token")).thenReturn(List.of());
+        when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token"))
+                .thenReturn(List.of());
 
-        assertThrows(NoSuchElementException.class, () -> service.updateSnippet(UUID.randomUUID(), jwt,
-                new Snippet("s", "", "printscript", "1.0"), "println(1);"));
+        assertThrows(
+                NoSuchElementException.class,
+                () ->
+                        service.updateSnippet(
+                                UUID.randomUUID(),
+                                jwt,
+                                new Snippet("s", "", "printscript", "1.0"),
+                                "println(1);"));
     }
 
     @Test
     void detailIncludesLastLintResultAndViolations() {
         Snippet stored = new Snippet(UUID.randomUUID(), "s", "desc", "printscript", "1.0");
         stored.setLintStatus(SnippetStatus.FAILED);
-        stored.setLintViolations(List.of("Identifier 'my_var' must be camel case at line 1, column 5"));
+        stored.setLintViolations(
+                List.of("Identifier 'my_var' must be camel case at line 1, column 5"));
         when(permissions.getUserSnippets("user-1", AuthorizationActions.ALL, "token"))
                 .thenReturn(List.of(stored.getId()));
         when(repository.findById(stored.getId())).thenReturn(Optional.of(stored));
-        when(assetService.getSnippet(stored.getId())).thenReturn(ResponseEntity.ok("let my_var: number = 1;"));
+        when(assetService.getSnippet(stored.getId()))
+                .thenReturn(ResponseEntity.ok("let my_var: number = 1;"));
 
         SnippetDetailDTO detail = service.getSnippetById(stored.getId(), jwt);
 
         assertEquals(SnippetStatus.FAILED, detail.lintStatus());
-        assertEquals(List.of("Identifier 'my_var' must be camel case at line 1, column 5"), detail.lintViolations());
+        assertEquals(
+                List.of("Identifier 'my_var' must be camel case at line 1, column 5"),
+                detail.lintViolations());
     }
 }

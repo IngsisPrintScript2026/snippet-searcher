@@ -12,19 +12,24 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SnippetRepo extends JpaRepository<Snippet, UUID> {
 
-    @Query("""
+    @Query(
+            """
             SELECT DISTINCT s
             FROM Snippet s
             WHERE (:name IS NULL OR LOWER(s.name) LIKE LOWER(CONCAT('%', :name, '%')))
               AND (:language IS NULL OR LOWER(s.language) = LOWER(:language))
               AND (:ids IS NULL OR s.id IN :ids)
-                  """)
-    List<Snippet> findFilteredSnippets(@Param("name") String name, @Param("language") String language,
-            @Param("ids") List<UUID> ids, Sort sort);
+            """)
+    List<Snippet> findFilteredSnippets(
+            @Param("name") String name,
+            @Param("language") String language,
+            @Param("ids") List<UUID> ids,
+            Sort sort);
 
     List<Snippet> findByName(String name);
 
-    @Query("""
+    @Query(
+            """
             select s from Snippet s
             left join fetch s.testStatus
             where s.id = :snippetId

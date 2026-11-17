@@ -12,6 +12,7 @@ public class SnippetFormatted {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
     private UUID originalSnippetId;
     private UUID formattedSnippetId;
 
@@ -20,9 +21,7 @@ public class SnippetFormatted {
         this.formattedSnippetId = formattedSnippetId;
     }
 
-    public SnippetFormatted() {
-
-    }
+    public SnippetFormatted() {}
 
     public UUID getOriginalSnippetId() {
         return originalSnippetId;

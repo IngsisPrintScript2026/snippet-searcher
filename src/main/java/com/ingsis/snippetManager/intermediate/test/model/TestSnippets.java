@@ -13,25 +13,34 @@ import java.util.UUID;
 @Entity
 public class TestSnippets {
 
-    @Id
-    private UUID id;
+    @Id private UUID id;
 
-    @NotBlank
-    private String name;
+    @NotBlank private String name;
 
     private UUID snippetId;
 
-    @OneToMany(mappedBy = "testSnippet", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(
+            mappedBy = "testSnippet",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.EAGER)
     private List<TestCasesInput> inputs = new ArrayList<>();
 
-    @OneToMany(mappedBy = "testSnippet", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(
+            mappedBy = "testSnippet",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.EAGER)
     private List<TestCaseExpectedOutput> expectedOutputs = new ArrayList<>();
 
-    @OneToMany(mappedBy = "testSnippet", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(
+            mappedBy = "testSnippet",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.EAGER)
     private List<TestCaseEnvs> envs = new ArrayList<>();
 
-    public TestSnippets() {
-    }
+    public TestSnippets() {}
 
     public TestSnippets(UUID id, String name, UUID snippetId) {
         this.id = id;

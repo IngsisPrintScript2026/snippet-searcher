@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * US #12 and #15: the request survives a failure of Redis or the engine and the
- * batch resumes, skipping a snippet that keeps failing.
+ * US #12 and #15: the request survives a failure of Redis or the engine and the batch resumes,
+ * skipping a snippet that keeps failing.
  */
 class OutboxServiceTest {
 
@@ -40,8 +40,15 @@ class OutboxServiceTest {
     private final OutboxRepository repository = mock(OutboxRepository.class);
     private final OutboxPublisher publisher = mock(OutboxPublisher.class);
     private final SnippetRepo snippetRepo = mock(SnippetRepo.class);
-    private final OutboxService service = new OutboxService(repository, publisher, snippetRepo, new ObjectMapper(),
-            Clock.fixed(NOW, ZoneOffset.UTC), MAX_ATTEMPTS, RETRY_AFTER);
+    private final OutboxService service =
+            new OutboxService(
+                    repository,
+                    publisher,
+                    snippetRepo,
+                    new ObjectMapper(),
+                    Clock.fixed(NOW, ZoneOffset.UTC),
+                    MAX_ATTEMPTS,
+                    RETRY_AFTER);
 
     private final UUID snippetId = UUID.randomUUID();
 
@@ -50,17 +57,24 @@ class OutboxServiceTest {
     }
 
     private void pendingRows(OutboxEvent... events) {
-        when(repository.findTop50ByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING)).thenReturn(List.of(events));
+        when(repository.findTop50ByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING))
+                .thenReturn(List.of(events));
     }
 
     private void unansweredRows(OutboxEvent... events) {
-        when(repository.findTop50ByStatusAndLastAttemptAtBeforeOrderByLastAttemptAtAsc(OutboxStatus.SENT,
-                NOW.minus(RETRY_AFTER))).thenReturn(List.of(events));
+        when(repository.findTop50ByStatusAndLastAttemptAtBeforeOrderByLastAttemptAtAsc(
+                        OutboxStatus.SENT, NOW.minus(RETRY_AFTER)))
+                .thenReturn(List.of(events));
     }
 
     @Test
     void enqueueStoresTheRequestWithItsEventIdAndReplacesUnfinishedOnes() {
-        UUID eventId = service.enqueue(OutboxType.LINT, snippetId, "user-1", id -> Map.of("eventId", id.toString()));
+        UUID eventId =
+                service.enqueue(
+                        OutboxType.LINT,
+                        snippetId,
+                        "user-1",
+                        id -> Map.of("eventId", id.toString()));
 
         ArgumentCaptor<OutboxEvent> saved = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(repository).supersedeUnfinished(snippetId, OutboxType.LINT);
@@ -87,10 +101,18 @@ class OutboxServiceTest {
     @Test
     void aRequestThatCouldNotBePublishedStaysPendingAndTheRestOfTheBatchContinues() {
         OutboxEvent broken = pending();
-        OutboxEvent healthy = new OutboxEvent(UUID.randomUUID(), OutboxType.FORMAT, UUID.randomUUID(), "user-1",
-                "{\"ok\":true}", NOW);
+        OutboxEvent healthy =
+                new OutboxEvent(
+                        UUID.randomUUID(),
+                        OutboxType.FORMAT,
+                        UUID.randomUUID(),
+                        "user-1",
+                        "{\"ok\":true}",
+                        NOW);
         pendingRows(broken, healthy);
-        doThrow(new IllegalStateException("redis down")).when(publisher).publish(OutboxType.LINT, "{}");
+        doThrow(new IllegalStateException("redis down"))
+                .when(publisher)
+                .publish(OutboxType.LINT, "{}");
 
         service.relay();
 
@@ -128,7 +150,9 @@ class OutboxServiceTest {
         verify(publisher, never()).publish(any(), any());
         assertEquals(OutboxStatus.FAILED, event.getStatus());
         assertEquals(SnippetStatus.FAILED, snippet.getLintStatus());
-        assertEquals(List.of(String.format(OutboxService.GAVE_UP, MAX_ATTEMPTS)), snippet.getLintViolations());
+        assertEquals(
+                List.of(String.format(OutboxService.GAVE_UP, MAX_ATTEMPTS)),
+                snippet.getLintViolations());
         verify(snippetRepo).save(snippet);
     }
 

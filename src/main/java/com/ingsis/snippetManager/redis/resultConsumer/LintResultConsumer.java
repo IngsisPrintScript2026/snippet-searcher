@@ -3,8 +3,10 @@ package com.ingsis.snippetManager.redis.resultConsumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ingsis.snippetManager.outbox.OutboxService;
 import com.ingsis.snippetManager.redis.dto.result.LintResultEvent;
+import com.ingsis.snippetManager.snippet.Snippet;
 import com.ingsis.snippetManager.snippet.SnippetRepo;
 import jakarta.annotation.PreDestroy;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.austral.ingsis.redis.RedisStreamConsumer;
@@ -28,9 +30,13 @@ public class LintResultConsumer extends RedisStreamConsumer<String> {
     private final OutboxService outboxService;
     private final ExecutorService executor = Executors.newFixedThreadPool(10);
 
-    public LintResultConsumer(@Value("${redis.streams.lintResult}") String streamName,
-            @Value("${redis.groups.lint}") String groupName, StringRedisTemplate redisTemplate,
-            ObjectMapper objectMapper, SnippetRepo snippetRepository, OutboxService outboxService) {
+    public LintResultConsumer(
+            @Value("${redis.streams.lintResult}") String streamName,
+            @Value("${redis.groups.lint}") String groupName,
+            StringRedisTemplate redisTemplate,
+            ObjectMapper objectMapper,
+            SnippetRepo snippetRepository,
+            OutboxService outboxService) {
         super(streamName, groupName, redisTemplate);
         this.objectMapper = objectMapper;
         this.snippetRepository = snippetRepository;
@@ -39,32 +45,50 @@ public class LintResultConsumer extends RedisStreamConsumer<String> {
 
     @Override
     public void onMessage(@NotNull ObjectRecord<String, String> record) {
-        executor.submit(() -> {
-            try {
-                LintResultEvent event = objectMapper.readValue(record.getValue(), LintResultEvent.class);
-                logger.info("Received LintResultEvent for Snippet({}) - Status: {}", event.snippetId(), event.status());
+        executor.submit(() -> handle(record));
+    }
 
-                if (!outboxService.complete(event.eventId())) {
-                    logger.info("Ignoring stale LintResultEvent {} for Snippet({})", event.eventId(),
-                            event.snippetId());
-                    return;
-                }
-                snippetRepository.findById(event.snippetId()).ifPresent(snippet -> {
-                    snippet.setLintStatus(event.status());
-                    snippet.setLintViolations(event.violations());
-                    snippetRepository.save(snippet);
-                });
-
-            } catch (Exception e) {
-                logger.error("Error processing LintResultEvent", e);
+    void handle(ObjectRecord<String, String> record) {
+        try {
+            LintResultEvent event =
+                    objectMapper.readValue(record.getValue(), LintResultEvent.class);
+            logger.info(
+                    "Received LintResultEvent for Snippet({}) - Status: {}",
+                    event.snippetId(),
+                    event.status());
+            if (isStale(event.eventId(), event.snippetId())) {
+                return;
             }
-        });
+            snippetRepository
+                    .findById(event.snippetId())
+                    .ifPresent(snippet -> apply(snippet, event));
+        } catch (Exception e) {
+            logger.error("Error processing LintResultEvent: {}", e.getMessage(), e);
+        }
+    }
+
+    /** A result for a request that is no longer pending (retried or given up) is ignored. */
+    private boolean isStale(UUID eventId, UUID snippetId) {
+        if (outboxService.complete(eventId)) {
+            return false;
+        }
+        logger.info("Ignoring stale LintResultEvent {} for Snippet({})", eventId, snippetId);
+        return true;
+    }
+
+    private void apply(Snippet snippet, LintResultEvent event) {
+        snippet.setLintStatus(event.status());
+        snippet.setLintViolations(event.violations());
+        snippetRepository.save(snippet);
     }
 
     @Override
-    public @NotNull StreamReceiver.StreamReceiverOptions<String, ObjectRecord<String, String>> options() {
-        return StreamReceiver.StreamReceiverOptions.builder().pollTimeout(java.time.Duration.ofSeconds(10))
-                .targetType(String.class).build();
+    public @NotNull StreamReceiver.StreamReceiverOptions<String, ObjectRecord<String, String>>
+            options() {
+        return StreamReceiver.StreamReceiverOptions.builder()
+                .pollTimeout(java.time.Duration.ofSeconds(10))
+                .targetType(String.class)
+                .build();
     }
 
     @PreDestroy

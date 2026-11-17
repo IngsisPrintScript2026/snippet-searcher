@@ -34,8 +34,8 @@ class ParserRevalidationServiceTest {
     private final RuleService ruleService = mock(RuleService.class);
     private final TestingService testingService = mock(TestingService.class);
 
-    private final ParserRevalidationService service = new ParserRevalidationService(states, snippets, outbox,
-            ruleService, testingService);
+    private final ParserRevalidationService service =
+            new ParserRevalidationService(states, snippets, outbox, ruleService, testingService);
 
     private static Snippet snippet(String language, String ownerId) {
         Snippet snippet = new Snippet(UUID.randomUUID(), "s", "", language, "1.0");
@@ -49,7 +49,8 @@ class ParserRevalidationServiceTest {
 
         assertEquals(0, service.revalidateIfChanged(LANGUAGE, "1.2.5"));
 
-        ArgumentCaptor<ParserVersionState> saved = ArgumentCaptor.forClass(ParserVersionState.class);
+        ArgumentCaptor<ParserVersionState> saved =
+                ArgumentCaptor.forClass(ParserVersionState.class);
         verify(states).save(saved.capture());
         assertEquals("1.2.5", saved.getValue().getVersion());
         verifyNoInteractions(ruleService, testingService);
@@ -57,7 +58,8 @@ class ParserRevalidationServiceTest {
 
     @Test
     void sameVersionDoesNothing() {
-        when(states.findById(LANGUAGE)).thenReturn(Optional.of(new ParserVersionState(LANGUAGE, "1.2.5")));
+        when(states.findById(LANGUAGE))
+                .thenReturn(Optional.of(new ParserVersionState(LANGUAGE, "1.2.5")));
 
         assertEquals(0, service.revalidateIfChanged(LANGUAGE, "1.2.5"));
 
@@ -97,17 +99,29 @@ class ParserRevalidationServiceTest {
     void ownerOfOldSnippetsComesFromTheirLastRequestAndUnknownOwnersAreSkipped() {
         Snippet old = snippet("printscript", null);
         Snippet orphan = snippet("printscript", null);
-        when(states.findById(LANGUAGE)).thenReturn(Optional.of(new ParserVersionState(LANGUAGE, "1.2.5")));
+        when(states.findById(LANGUAGE))
+                .thenReturn(Optional.of(new ParserVersionState(LANGUAGE, "1.2.5")));
         when(snippets.findAll()).thenReturn(List.of(old, orphan));
-        when(outbox.findFirstBySnippetIdOrderByCreatedAtDesc(old.getId())).thenReturn(Optional
-                .of(new OutboxEvent(UUID.randomUUID(), OutboxType.LINT, old.getId(), "ana", "{}", Instant.now())));
-        when(outbox.findFirstBySnippetIdOrderByCreatedAtDesc(orphan.getId())).thenReturn(Optional.empty());
+        when(outbox.findFirstBySnippetIdOrderByCreatedAtDesc(old.getId()))
+                .thenReturn(
+                        Optional.of(
+                                new OutboxEvent(
+                                        UUID.randomUUID(),
+                                        OutboxType.LINT,
+                                        old.getId(),
+                                        "ana",
+                                        "{}",
+                                        Instant.now())));
+        when(outbox.findFirstBySnippetIdOrderByCreatedAtDesc(orphan.getId()))
+                .thenReturn(Optional.empty());
 
         assertEquals(1, service.revalidateIfChanged(LANGUAGE, "1.3.0"));
 
         verify(ruleService).lintSnippet(old, "ana");
-        verify(ruleService, never()).lintSnippet(org.mockito.ArgumentMatchers.eq(orphan), anyString());
-        verify(testingService, never()).runAllTestsForSnippet(org.mockito.ArgumentMatchers.eq(orphan.getId()),
-                anyString());
+        verify(ruleService, never())
+                .lintSnippet(org.mockito.ArgumentMatchers.eq(orphan), anyString());
+        verify(testingService, never())
+                .runAllTestsForSnippet(
+                        org.mockito.ArgumentMatchers.eq(orphan.getId()), anyString());
     }
 }

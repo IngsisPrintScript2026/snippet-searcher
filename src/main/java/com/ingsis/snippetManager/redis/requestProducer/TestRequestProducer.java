@@ -19,7 +19,9 @@ public class TestRequestProducer {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
-    public TestRequestProducer(@Value("${redis.streams.testRequest}") String streamName, StringRedisTemplate redis,
+    public TestRequestProducer(
+            @Value("${redis.streams.testRequest}") String streamName,
+            StringRedisTemplate redis,
             ObjectMapper objectMapper) {
         this.streamName = streamName;
         this.redisTemplate = redis;
@@ -29,7 +31,8 @@ public class TestRequestProducer {
     public void publish(TestRequestEvent event) {
         try {
             String json = objectMapper.writeValueAsString(event);
-            ObjectRecord<String, String> record = StreamRecords.newRecord().ofObject(json).withStreamKey(streamName);
+            ObjectRecord<String, String> record =
+                    StreamRecords.newRecord().ofObject(json).withStreamKey(streamName);
 
             redisTemplate.opsForStream().add(record);
             logger.info("Published TestRequestEvent for Snippet({})", event.snippetId());
