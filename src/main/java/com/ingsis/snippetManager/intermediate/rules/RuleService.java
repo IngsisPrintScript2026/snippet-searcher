@@ -329,8 +329,6 @@ public class RuleService {
         Optional<SnippetFormatted> existing = snippetFormattedInterface.findByOriginalSnippetId(snippetId);
         UUID formatId = existing.map(SnippetFormatted::getFormattedSnippetId).orElseGet(UUID::randomUUID);
 
-        assetService.saveOriginalSnippet(snippetId, formatId);
-
         FormatRequestDTO dto = new FormatRequestDTO(snippetId, formatId, snippet.getVersion(),
                 SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()), formatterRules);
 

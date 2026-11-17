@@ -338,6 +338,10 @@ public class SnippetService {
         if ("original".equals(version)) {
             content = downloadSnippetContent(snippetId);
         } else if ("formatted".equals(version)) {
+            if (snippetFormattedInterface.findByOriginalSnippetId(snippetId).isEmpty()) {
+                // Never formatted yet: format it now with the owner's rules.
+                ruleService.formatSnippet(snippetId, jwt);
+            }
             content = downloadFormattedSnippetContent(snippetId);
         } else {
             throw new RuntimeException("Unsupported version");
