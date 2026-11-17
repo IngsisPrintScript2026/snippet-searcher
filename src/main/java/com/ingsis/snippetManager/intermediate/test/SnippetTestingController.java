@@ -41,8 +41,6 @@ public class SnippetTestingController {
             return ResponseEntity.ok(response);
         } catch (RuntimeException a) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
         }
     }
 
@@ -85,9 +83,6 @@ public class SnippetTestingController {
             return ResponseEntity.ok("Test deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body("Error deleting test: " + e.getMessage());
         }
     }
 
@@ -99,9 +94,6 @@ public class SnippetTestingController {
             return ResponseEntity.ok("Test deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body("Error deleting test: " + e.getMessage());
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ingsis.snippetManager.authentication;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -15,8 +16,14 @@ public class AuthenticationService {
     private final RestTemplate restTemplate;
     private final String authServiceUrl;
 
+    @Autowired
     public AuthenticationService(@Value("${auth.service.base-url}") String authServiceUrl) {
-        this.restTemplate = new RestTemplate();
+        this(authServiceUrl, new RestTemplate());
+    }
+
+    /** For tests: lets them answer the users service calls. */
+    AuthenticationService(String authServiceUrl, RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
         this.authServiceUrl = authServiceUrl;
     }
 

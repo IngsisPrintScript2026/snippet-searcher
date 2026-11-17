@@ -1,6 +1,5 @@
 package com.ingsis.snippetManager.intermediate.engine;
 
-import com.ingsis.snippetManager.intermediate.azureStorageConfig.AssetService;
 import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveEventsResponse;
 import com.ingsis.snippetManager.intermediate.engine.dto.interactive.InteractiveInputRequest;
 import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveRequest;
@@ -16,6 +15,7 @@ import com.ingsis.snippetManager.intermediate.engine.dto.response.ValidationResu
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -35,13 +35,16 @@ public class EngineService {
     private final Logger logger = LoggerFactory.getLogger(EngineService.class);
     private final String engineUrl;
     private final RestTemplate restTemplate;
-    private final AssetService assetService;
 
-    public EngineService(
-            @Value("${engine.service.base-url}") String engine, AssetService assetService) {
+    @Autowired
+    public EngineService(@Value("${engine.service.base-url}") String engine) {
+        this(engine, new RestTemplate());
+    }
+
+    /** For tests: lets them answer the engine calls. */
+    EngineService(String engine, RestTemplate restTemplate) {
         this.engineUrl = engine;
-        this.restTemplate = new RestTemplate();
-        this.assetService = assetService;
+        this.restTemplate = restTemplate;
     }
 
     /** JSON request carrying the user's token: the engine checks it too. */
