@@ -109,3 +109,9 @@ engine:
 auth:
   service:
     base-url: ${AUTHENTICATION_SERVICE_URL}
+
+# Swagger: relative URLs, so it works both directly and behind the reverse proxy prefix (/snippet-service/)
+springdoc:
+  swagger-ui:
+    config-url: ../v3/api-docs/swagger-config
+    url: ../v3/api-docs
