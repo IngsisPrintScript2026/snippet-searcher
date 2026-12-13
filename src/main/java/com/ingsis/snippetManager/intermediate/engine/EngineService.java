@@ -9,9 +9,11 @@ import com.ingsis.snippetManager.intermediate.engine.dto.request.LintRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.RunSnippetRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.SimpleRunSnippet;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.TestRequestDTO;
+import com.ingsis.snippetManager.intermediate.engine.dto.response.LanguageDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.RunSnippetResponseDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.TestResponseDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.ValidationResult;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,6 +95,15 @@ public class EngineService {
 
     public ResponseEntity<TestResponseDTO> test(TestRequestDTO dto, String token) {
         return post("/run/test", dto, token, TestResponseDTO.class);
+    }
+
+    /** The languages the engine can run and their versions. */
+    public ResponseEntity<List<LanguageDTO>> languages(String token) {
+        ResponseEntity<LanguageDTO[]> response =
+                interactive(HttpMethod.GET, "/languages", json(null, token), LanguageDTO[].class);
+        LanguageDTO[] body = response.getBody();
+        return ResponseEntity.status(response.getStatusCode())
+                .body(body == null ? List.of() : List.of(body));
     }
 
     // ---- Interactive execution (US #10) ----

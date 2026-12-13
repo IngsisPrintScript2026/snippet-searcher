@@ -11,10 +11,13 @@ import static org.mockito.Mockito.when;
 
 import com.ingsis.snippetManager.intermediate.azureStorageConfig.AssetService;
 import com.ingsis.snippetManager.intermediate.engine.EngineService;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveRequest;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveResponse;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.TestResponseDTO;
 import com.ingsis.snippetManager.intermediate.permissions.AuthorizationActions;
 import com.ingsis.snippetManager.intermediate.permissions.UserPermissionService;
 import com.ingsis.snippetManager.intermediate.test.model.TestSnippets;
+import com.ingsis.snippetManager.intermediate.test.model.dto.TestRunStartDTO;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCaseEnvsRepository;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCaseExpectedOutputRepository;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCasesInputRepository;
@@ -34,6 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -144,6 +148,32 @@ class TestingServiceFlowsTest {
         verify(tests).deleteAll(List.of(test));
         assertThrows(
                 RuntimeException.class, () -> service.deleteTestsBySnippet(UUID.randomUUID(), jwt));
+    }
+
+    @Test
+    void streamsATestAsAnInteractiveSessionFedWithItsInputs() {
+        TestSnippets test = created();
+        when(tests.findById(test.getId())).thenReturn(Optional.of(test));
+        when(assets.getSnippet(id)).thenReturn(ResponseEntity.ok("println(1);"));
+        when(engine.startInteractive(any(), eq("t")))
+                .thenReturn(ResponseEntity.ok(new StartInteractiveResponse("s1")));
+        TestToRunDTO run = new TestToRunDTO(test.getId(), id);
+
+        TestRunStartDTO started = service.startTestRun(run, jwt);
+
+        assertEquals(new TestRunStartDTO("s1", List.of("Hola Ana")), started);
+        ArgumentCaptor<StartInteractiveRequest> sent =
+                ArgumentCaptor.forClass(StartInteractiveRequest.class);
+        verify(engine).startInteractive(sent.capture(), eq("t"));
+        assertEquals(List.of("Ana"), sent.getValue().inputs());
+        assertEquals(Map.of("NOMBRE", "Ana"), sent.getValue().envs());
+
+        when(engine.startInteractive(any(), anyString()))
+                .thenReturn(ResponseEntity.status(503).build());
+        assertThrows(RuntimeException.class, () -> service.startTestRun(run, jwt));
+        assertThrows(
+                RuntimeException.class,
+                () -> service.startTestRun(new TestToRunDTO(UUID.randomUUID(), id), jwt));
     }
 
     @Test

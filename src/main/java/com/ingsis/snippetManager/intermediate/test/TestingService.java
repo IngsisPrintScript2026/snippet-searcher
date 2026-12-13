@@ -2,6 +2,8 @@ package com.ingsis.snippetManager.intermediate.test;
 
 import com.ingsis.snippetManager.intermediate.azureStorageConfig.AssetService;
 import com.ingsis.snippetManager.intermediate.engine.EngineService;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveRequest;
+import com.ingsis.snippetManager.intermediate.engine.dto.interactive.StartInteractiveResponse;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.TestRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.response.TestResponseDTO;
 import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.SupportedLanguage;
@@ -11,6 +13,7 @@ import com.ingsis.snippetManager.intermediate.test.model.TestCaseEnvs;
 import com.ingsis.snippetManager.intermediate.test.model.TestCaseExpectedOutput;
 import com.ingsis.snippetManager.intermediate.test.model.TestCasesInput;
 import com.ingsis.snippetManager.intermediate.test.model.TestSnippets;
+import com.ingsis.snippetManager.intermediate.test.model.dto.TestRunStartDTO;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCaseEnvsRepository;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCaseExpectedOutputRepository;
 import com.ingsis.snippetManager.intermediate.test.repos.TestCasesInputRepository;
@@ -207,23 +210,54 @@ public class TestingService {
 
     @Transactional
     public TestResponseDTO runTestCase(TestToRunDTO testToRunDTO, Jwt jwt) {
-        if (!canRead(testToRunDTO.snippetId(), jwt)) {
-            throw new RuntimeException("Snippet validation failed");
-        }
-        TestSnippets testCase =
-                testRepo.findById(testToRunDTO.testCaseId())
-                        .orElseThrow(() -> new RuntimeException("TestCase not found"));
-        Snippet snippet =
-                snippetRepo
-                        .findById(testToRunDTO.snippetId())
-                        .orElseThrow(() -> new RuntimeException("Snippet not found"));
-        requireContent(testCase.getSnippetId());
+        TestSnippets testCase = readableTest(testToRunDTO, jwt);
+        Snippet snippet = snippetOf(testToRunDTO);
         ResponseEntity<TestResponseDTO> engineResponse =
                 engineService.test(testRequest(testCase, snippet), getToken(jwt));
         if (!engineResponse.getStatusCode().is2xxSuccessful()) {
             throw new RuntimeException("Engine failed: " + engineResponse.getStatusCode());
         }
         return engineResponse.getBody();
+    }
+
+    /**
+     * US #9: starts the test as an interactive session fed with the test's inputs, so the UI shows
+     * each output as soon as it comes out (polling /snippet/interactive/{id}/events) and marks it
+     * against the expected one; the final result is computed when the session finishes.
+     */
+    public TestRunStartDTO startTestRun(TestToRunDTO testToRunDTO, Jwt jwt) {
+        TestSnippets testCase = readableTest(testToRunDTO, jwt);
+        Snippet snippet = snippetOf(testToRunDTO);
+        StartInteractiveRequest request =
+                new StartInteractiveRequest(
+                        testCase.getSnippetId(),
+                        SupportedLanguage.valueOf(snippet.getLanguage().toUpperCase()),
+                        snippet.getVersion(),
+                        envsOf(testCase),
+                        inputsOf(testCase));
+        ResponseEntity<StartInteractiveResponse> started =
+                engineService.startInteractive(request, getToken(jwt));
+        if (!started.getStatusCode().is2xxSuccessful() || started.getBody() == null) {
+            throw new RuntimeException("Engine failed: " + started.getStatusCode());
+        }
+        return new TestRunStartDTO(started.getBody().sessionId(), outputsOf(testCase));
+    }
+
+    private TestSnippets readableTest(TestToRunDTO testToRunDTO, Jwt jwt) {
+        if (!canRead(testToRunDTO.snippetId(), jwt)) {
+            throw new RuntimeException("Snippet validation failed");
+        }
+        TestSnippets testCase =
+                testRepo.findById(testToRunDTO.testCaseId())
+                        .orElseThrow(() -> new RuntimeException("TestCase not found"));
+        requireContent(testCase.getSnippetId());
+        return testCase;
+    }
+
+    private Snippet snippetOf(TestToRunDTO testToRunDTO) {
+        return snippetRepo
+                .findById(testToRunDTO.snippetId())
+                .orElseThrow(() -> new RuntimeException("Snippet not found"));
     }
 
     private void requireContent(UUID snippetId) {

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.ingsis.snippetManager.intermediate.engine.dto.response.TestResponseDTO;
 import com.ingsis.snippetManager.intermediate.test.model.TestSnippets;
+import com.ingsis.snippetManager.intermediate.test.model.dto.TestRunStartDTO;
 import com.ingsis.snippetManager.redis.dto.status.SnippetStatus;
 import com.ingsis.snippetManager.snippet.dto.testing.GetTestDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.TestDTO;
@@ -84,5 +85,9 @@ class SnippetTestingControllerTest {
                 new TestResponseDTO(List.of("hola"), List.of(), SnippetStatus.PASSED);
         when(service.runTestCase(run, jwt)).thenReturn(passed);
         assertEquals(passed, controller.runTestCase(jwt, run).getBody());
+
+        TestRunStartDTO streamed = new TestRunStartDTO("s1", List.of("hola"));
+        when(service.startTestRun(run, jwt)).thenReturn(streamed);
+        assertEquals(streamed, controller.startTestRun(jwt, run).getBody());
     }
 }

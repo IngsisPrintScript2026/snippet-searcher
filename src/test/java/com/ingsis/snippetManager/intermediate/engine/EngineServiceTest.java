@@ -16,6 +16,7 @@ import com.ingsis.snippetManager.intermediate.engine.dto.request.LintRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.RunSnippetRequestDTO;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.SimpleRunSnippet;
 import com.ingsis.snippetManager.intermediate.engine.dto.request.TestRequestDTO;
+import com.ingsis.snippetManager.intermediate.engine.dto.response.LanguageDTO;
 import com.ingsis.snippetManager.intermediate.engine.supportedLanguage.SupportedLanguage;
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.FormatterSupportedRules;
 import com.ingsis.snippetManager.intermediate.engine.supportedRules.LintSupportedRules;
@@ -91,6 +92,23 @@ class EngineServiceTest {
         assertEquals(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 engine.validate(new SimpleRunSnippet(id, PS, "1.0"), "t").getStatusCode());
+    }
+
+    @Test
+    void listsTheLanguagesOfTheEngine() {
+        answers(
+                "/languages",
+                "[{\"language\":\"PRINTSCRIPT\",\"name\":\"PrintScript\",\"extension\":\"pisp\","
+                        + "\"versions\":[\"1.0\",\"1.1\"],\"defaultVersion\":\"1.1\"}]");
+        LanguageDTO printScript = engine.languages("t").getBody().get(0);
+        assertEquals("pisp", printScript.extension());
+        assertEquals(List.of("1.0", "1.1"), printScript.versions());
+
+        server.reset();
+        server.expect(requestTo("http://engine/languages")).andRespond(withServerError());
+        var failed = engine.languages("t");
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failed.getStatusCode());
+        assertEquals(List.of(), failed.getBody());
     }
 
     @Test

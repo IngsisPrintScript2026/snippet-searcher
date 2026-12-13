@@ -2,6 +2,7 @@ package com.ingsis.snippetManager.intermediate.test;
 
 import com.ingsis.snippetManager.intermediate.engine.dto.response.TestResponseDTO;
 import com.ingsis.snippetManager.intermediate.test.model.TestSnippets;
+import com.ingsis.snippetManager.intermediate.test.model.dto.TestRunStartDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.GetTestDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.TestDTO;
 import com.ingsis.snippetManager.snippet.dto.testing.TestToRunDTO;
@@ -101,5 +102,12 @@ public class SnippetTestingController {
     public ResponseEntity<TestResponseDTO> runTestCase(
             @AuthenticationPrincipal Jwt jwt, @RequestBody TestToRunDTO testToRunDTO) {
         return ResponseEntity.ok(testSnippetService.runTestCase(testToRunDTO, jwt));
+    }
+
+    /** US #9: the same test, streamed. Poll /snippet/interactive/{sessionId}/events for outputs. */
+    @PostMapping("/run/stream")
+    public ResponseEntity<TestRunStartDTO> startTestRun(
+            @AuthenticationPrincipal Jwt jwt, @RequestBody TestToRunDTO testToRunDTO) {
+        return ResponseEntity.ok(testSnippetService.startTestRun(testToRunDTO, jwt));
     }
 }

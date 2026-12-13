@@ -1,8 +1,8 @@
 package com.ingsis.snippetManager.intermediate.engine.supportedLanguage;
 
 public enum SupportedLanguage {
-    PRINTSCRIPT(new FileType("pisp", "PrintScript")),
-    JAVASCRIPT(new FileType("js", "JavaScript"));
+    PRINTSCRIPT(new FileType("PrintScript", "pisp")),
+    JAVASCRIPT(new FileType("JavaScript", "js"));
 
     private final FileType extensionType;
 
