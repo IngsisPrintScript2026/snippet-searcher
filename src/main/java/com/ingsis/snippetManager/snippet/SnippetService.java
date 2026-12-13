@@ -538,8 +538,15 @@ public class SnippetService {
             throw new SecurityException();
         }
         requireUser(shareDTO.userId(), jwt);
-        userPermissionService.createUser(
-                shareDTO.userId(), shareDTO.action(), snippetId, getToken(jwt));
+        ResponseEntity<String> created =
+                userPermissionService.createUser(
+                        shareDTO.userId(), shareDTO.action(), snippetId, getToken(jwt));
+        if (created.getStatusCode() == HttpStatus.CONFLICT) {
+            throw new AlreadySharedException();
+        }
+        if (!created.getStatusCode().is2xxSuccessful()) {
+            throw new IllegalStateException("Could not share the snippet: " + created.getBody());
+        }
         return withStatus(pending(snippet, getOwnerId(jwt), ""), "PASSED");
     }
 

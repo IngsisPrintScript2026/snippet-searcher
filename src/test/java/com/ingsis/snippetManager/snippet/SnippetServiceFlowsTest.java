@@ -3,6 +3,7 @@ package com.ingsis.snippetManager.snippet;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -177,6 +178,21 @@ class SnippetServiceFlowsTest {
         when(repository.findById(foreign.getId())).thenReturn(Optional.of(foreign));
         assertThrows(
                 SecurityException.class, () -> service.shareSnippet(foreign.getId(), jwt, share));
+    }
+
+    @Test
+    void doesNotShareTwiceWithTheSameUser() {
+        ShareDTO share = new ShareDTO("pepe", AuthorizationActions.READ);
+        when(users.userExists("pepe", jwt)).thenReturn(true);
+        when(permissions.createUser(anyString(), any(), any(), anyString()))
+                .thenReturn(ResponseEntity.status(HttpStatus.CONFLICT).body("already"))
+                .thenReturn(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("down"));
+
+        assertThrows(AlreadySharedException.class, () -> service.shareSnippet(id, jwt, share));
+        IllegalStateException down =
+                assertThrows(
+                        IllegalStateException.class, () -> service.shareSnippet(id, jwt, share));
+        assertTrue(down.getMessage().contains("down"));
     }
 
     @Test

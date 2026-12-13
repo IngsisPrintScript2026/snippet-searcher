@@ -17,6 +17,7 @@ import com.ingsis.snippetManager.snippet.dto.snippetDTO.SnippetFilterDTO;
 import com.ingsis.snippetManager.snippet.dto.snippetDTO.SnippetResponseDTO;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -160,8 +161,9 @@ public class SnippetController {
         return snippetService.deleteSnippet(id, jwt);
     }
 
+    /** US #7. 409 if that user already has access (shared before, or the owner). */
     @PutMapping("/{snippetId}/share")
-    public ResponseEntity<SnippetResponseDTO> shareSnippet(
+    public ResponseEntity<?> shareSnippet(
             @AuthenticationPrincipal Jwt jwt,
             @RequestBody ShareDTO shareSnippetDTO,
             @PathVariable UUID snippetId) {
@@ -171,6 +173,11 @@ public class SnippetController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (NoSuchElementException a) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (AlreadySharedException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", e.getMessage()));
         }
     }
 

@@ -113,11 +113,20 @@ class SnippetControllerTest {
         when(service.shareSnippet(id, jwt, share))
                 .thenReturn(result("PASSED"))
                 .thenThrow(new SecurityException())
-                .thenThrow(new NoSuchElementException());
+                .thenThrow(new NoSuchElementException())
+                .thenThrow(new AlreadySharedException())
+                .thenThrow(new IllegalStateException("permissions down"));
         assertEquals(HttpStatus.OK, controller.shareSnippet(jwt, share, id).getStatusCode());
         assertEquals(HttpStatus.FORBIDDEN, controller.shareSnippet(jwt, share, id).getStatusCode());
         assertEquals(
                 HttpStatus.BAD_REQUEST, controller.shareSnippet(jwt, share, id).getStatusCode());
+        var conflict = controller.shareSnippet(jwt, share, id);
+        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+        assertEquals(
+                Map.of("error", "That user already has access to this snippet"),
+                conflict.getBody());
+        assertEquals(
+                HttpStatus.BAD_GATEWAY, controller.shareSnippet(jwt, share, id).getStatusCode());
 
         when(service.deleteSnippet(id, jwt)).thenReturn(ResponseEntity.ok("borrado"));
         assertEquals("borrado", controller.deleteSnippet(id, jwt).getBody());
