@@ -9,6 +9,11 @@
         <property name="file" value="${suppressionFile}"/>
         <property name="optional" value="true"/>
     </module>
+    <!-- Regla 5: máximo 200 líneas por archivo (una clase por archivo) -->
+    <module name="FileLength">
+        <property name="max" value="200"/>
+    </module>
+
     <module name="TreeWalker">
         <module name="OuterTypeFilename"/>
 

@@ -3,35 +3,26 @@ package com.ingsis.snippetManager.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import com.ingsis.snippetManager.intermediate.rules.model.RuleType;
-import com.ingsis.snippetManager.intermediate.rules.model.UserRule;
-import com.ingsis.snippetManager.intermediate.rules.model.UserRuleId;
-import com.ingsis.snippetManager.intermediate.test.model.TestCaseEnvs;
-import com.ingsis.snippetManager.intermediate.test.model.TestCaseExpectedOutput;
-import com.ingsis.snippetManager.intermediate.test.model.TestCasesInput;
-import com.ingsis.snippetManager.intermediate.test.model.TestSnippets;
-import com.ingsis.snippetManager.parserversion.ParserRevalidationService;
-import com.ingsis.snippetManager.parserversion.ParserVersionState;
-import com.ingsis.snippetManager.parserversion.ParserVersionWatcher;
-import com.ingsis.snippetManager.snippet.Snippet;
-import com.ingsis.snippetManager.snippet.formatted.SnippetFormatted;
-import com.ingsis.snippetManager.snippet.formatted.SnippetFormattedInterface;
+import com.ingsis.snippetManager.model.parser.ParserVersionState;
+import com.ingsis.snippetManager.model.rule.RuleType;
+import com.ingsis.snippetManager.model.rule.UserRule;
+import com.ingsis.snippetManager.model.rule.UserRuleId;
+import com.ingsis.snippetManager.model.snippet.Snippet;
+import com.ingsis.snippetManager.model.snippet.SnippetFormatted;
+import com.ingsis.snippetManager.model.test.TestCaseEnvs;
+import com.ingsis.snippetManager.model.test.TestCaseExpectedOutput;
+import com.ingsis.snippetManager.model.test.TestCasesInput;
+import com.ingsis.snippetManager.model.test.TestSnippets;
+import com.ingsis.snippetManager.repository.snippet.SnippetFormattedRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
-/** Plain accessors of the JPA entities and the parser version watcher. */
 class EntitiesTest {
 
     @Test
@@ -111,8 +102,8 @@ class EntitiesTest {
 
     @Test
     void formattedRepositoryTakesTheFirstMapping() {
-        SnippetFormattedInterface repo =
-                mock(SnippetFormattedInterface.class, Mockito.CALLS_REAL_METHODS);
+        SnippetFormattedRepository repo =
+                mock(SnippetFormattedRepository.class, Mockito.CALLS_REAL_METHODS);
         UUID id = UUID.randomUUID();
         SnippetFormatted found = new SnippetFormatted(id, UUID.randomUUID());
         doReturnFirst(repo, id, found);
@@ -120,21 +111,7 @@ class EntitiesTest {
     }
 
     private static void doReturnFirst(
-            SnippetFormattedInterface repo, UUID id, SnippetFormatted found) {
+            SnippetFormattedRepository repo, UUID id, SnippetFormatted found) {
         Mockito.doReturn(Optional.of(found)).when(repo).findFirstByOriginalSnippetId(id);
-    }
-
-    @Test
-    void watcherChecksTheParserVersionAndSurvivesFailures() {
-        StringRedisTemplate redis = mock(StringRedisTemplate.class, RETURNS_DEEP_STUBS);
-        ParserRevalidationService revalidation = mock(ParserRevalidationService.class);
-        when(redis.opsForValue().get("k")).thenReturn("1.2");
-        ParserVersionWatcher watcher = new ParserVersionWatcher(redis, revalidation, "k");
-        watcher.run();
-        verify(revalidation).revalidateIfChanged("printscript", "1.2");
-        doThrow(new IllegalStateException("redis caído"))
-                .when(revalidation)
-                .revalidateIfChanged(any(), any());
-        watcher.run();
     }
 }
