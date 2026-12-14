@@ -18,7 +18,7 @@ Ejecutar para levantar:
 - spring: ./gradlew bootRun
 - builds: ./gradlew build
 - formater; ./gradlew spotlessApply
-- hooks: ./scripts/install-hooks.sh
+- hooks: ./gradlew installGitHooks (core.hooksPath = .githooks: pre-commit y pre-push, como en PrintScript)
 
 Checkear:
 - spotlessCheck: ./gradlew spotlessCheck
