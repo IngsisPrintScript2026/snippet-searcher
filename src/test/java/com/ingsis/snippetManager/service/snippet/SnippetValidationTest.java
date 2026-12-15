@@ -53,8 +53,8 @@ class SnippetValidationTest {
     private final SnippetAccess access = new SnippetAccess(permissions);
     private final SnippetService service =
             new SnippetService(repository, assetClient, access, ruleService, lint, testingService);
-    private final SnippetQueryService queries =
-            new SnippetQueryService(repository, assetClient, access, authentication);
+    private final SnippetListService listService =
+            new SnippetListService(repository, assetClient, access, authentication);
 
     private final Jwt jwt =
             Jwt.withTokenValue("token")
@@ -156,7 +156,7 @@ class SnippetValidationTest {
         when(assetClient.getSnippet(stored.getId()))
                 .thenReturn(ResponseEntity.ok("let my_var: number = 1;"));
 
-        SnippetDetailDTO detail = queries.getSnippetById(stored.getId(), jwt);
+        SnippetDetailDTO detail = listService.getSnippetById(stored.getId(), jwt);
 
         assertEquals(SnippetStatus.FAILED, detail.lintStatus());
         assertEquals(

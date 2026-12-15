@@ -65,8 +65,8 @@ class SnippetOperationsFlowsTest {
     private final SnippetDownloadService downloads =
             new SnippetDownloadService(repository, formatted, assets, access, format);
     private final SnippetShareService sharing = new SnippetShareService(repository, access, users);
-    private final SnippetQueryService queries =
-            new SnippetQueryService(repository, assets, access, users);
+    private final SnippetListService listService =
+            new SnippetListService(repository, assets, access, users);
     private final SnippetExecutionService execution =
             new SnippetExecutionService(repository, access, engine);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();
@@ -166,9 +166,10 @@ class SnippetOperationsFlowsTest {
     void readsAndRunsWhatTheUserCanSee() {
         when(permissions.getUserIdBySnippetId(id, "t")).thenReturn("ana");
         when(users.getUserNameById("ana", jwt)).thenReturn("Ana");
-        assertEquals("Ana", queries.getSnippetById(id, jwt).owner());
+        assertEquals("Ana", listService.getSnippetById(id, jwt).owner());
         assertThrows(
-                NoSuchElementException.class, () -> queries.getSnippetById(UUID.randomUUID(), jwt));
+                NoSuchElementException.class,
+                () -> listService.getSnippetById(UUID.randomUUID(), jwt));
 
         when(engine.execute(any(), eq("t")))
                 .thenReturn(ResponseEntity.ok(new RunSnippetResponseDTO(List.of("1"), List.of())));

@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.ingsis.snippetManager.dto.snippet.PaginatedSnippets;
 import com.ingsis.snippetManager.service.snippet.SnippetDownloadService;
-import com.ingsis.snippetManager.service.snippet.SnippetQueryService;
+import com.ingsis.snippetManager.service.snippet.SnippetListService;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -18,25 +18,25 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-class SnippetQueryControllerTest {
+class SnippetListControllerTest {
 
-    private final SnippetQueryService queries = mock(SnippetQueryService.class);
+    private final SnippetListService listService = mock(SnippetListService.class);
     private final SnippetDownloadService downloads = mock(SnippetDownloadService.class);
-    private final SnippetQueryController controller =
-            new SnippetQueryController(queries, downloads);
+    private final SnippetListController controller =
+            new SnippetListController(listService, downloads);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();
     private final UUID id = UUID.randomUUID();
 
     @Test
     void listsAndReads() {
         PaginatedSnippets page = new PaginatedSnippets(0, 10, 0, List.of());
-        when(queries.getFilteredSnippets(any(), anyInt(), anyInt(), eq(jwt))).thenReturn(page);
+        when(listService.getFilteredSnippets(any(), anyInt(), anyInt(), eq(jwt))).thenReturn(page);
         assertEquals(page, controller.getSnippets(jwt, null, 0, 10).getBody());
-        when(queries.getFilteredSnippets(any(), anyInt(), anyInt(), eq(jwt)))
+        when(listService.getFilteredSnippets(any(), anyInt(), anyInt(), eq(jwt)))
                 .thenThrow(new IllegalStateException("x"));
         assertThrows(NoSuchElementException.class, () -> controller.getSnippets(jwt, null, 0, 10));
 
-        when(queries.getSnippetById(id, jwt)).thenThrow(new NoSuchElementException());
+        when(listService.getSnippetById(id, jwt)).thenThrow(new NoSuchElementException());
         assertEquals(
                 HttpStatus.FORBIDDEN,
                 controller.getSnippetById(jwt, id.toString()).getStatusCode());

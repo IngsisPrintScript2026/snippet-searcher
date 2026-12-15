@@ -21,14 +21,14 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 @Service
-public class SnippetQueryService {
+public class SnippetListService {
 
     private final SnippetRepository repository;
     private final AssetClient assetClient;
     private final SnippetAccess access;
     private final AuthenticationClient authenticationClient;
 
-    public SnippetQueryService(
+    public SnippetListService(
             SnippetRepository repository,
             AssetClient assetClient,
             SnippetAccess access,

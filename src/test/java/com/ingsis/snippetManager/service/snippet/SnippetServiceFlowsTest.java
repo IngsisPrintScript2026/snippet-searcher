@@ -56,8 +56,8 @@ class SnippetServiceFlowsTest {
     private final SnippetDownloadService downloads =
             new SnippetDownloadService(repository, formatted, assets, access, format);
     private final SnippetShareService sharing = new SnippetShareService(repository, access, users);
-    private final SnippetQueryService queries =
-            new SnippetQueryService(repository, assets, access, users);
+    private final SnippetListService listService =
+            new SnippetListService(repository, assets, access, users);
     private final SnippetExecutionService execution =
             new SnippetExecutionService(repository, access, engine);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();

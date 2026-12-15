@@ -46,8 +46,8 @@ class SnippetListingTest {
     private final AuthenticationClient authentication = mock(AuthenticationClient.class);
     private final EngineClient engineClient = mock(EngineClient.class);
 
-    private final SnippetQueryService service =
-            new SnippetQueryService(
+    private final SnippetListService service =
+            new SnippetListService(
                     repository, assetClient, new SnippetAccess(permissions), authentication);
 
     private final Jwt jwt =
