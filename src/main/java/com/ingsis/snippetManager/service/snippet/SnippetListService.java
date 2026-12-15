@@ -1,6 +1,5 @@
 package com.ingsis.snippetManager.service.snippet;
 
-import com.ingsis.snippetManager.client.AssetClient;
 import com.ingsis.snippetManager.client.AuthenticationClient;
 import com.ingsis.snippetManager.dto.snippet.PaginatedSnippets;
 import com.ingsis.snippetManager.dto.snippet.SnippetDetailDTO;
@@ -24,17 +23,17 @@ import org.springframework.stereotype.Service;
 public class SnippetListService {
 
     private final SnippetRepository repository;
-    private final AssetClient assetClient;
+    private final SnippetContent content;
     private final SnippetAccess access;
     private final AuthenticationClient authenticationClient;
 
     public SnippetListService(
             SnippetRepository repository,
-            AssetClient assetClient,
+            SnippetContent content,
             SnippetAccess access,
             AuthenticationClient authenticationClient) {
         this.repository = repository;
-        this.assetClient = assetClient;
+        this.content = content;
         this.access = access;
         this.authenticationClient = authenticationClient;
     }
@@ -87,7 +86,7 @@ public class SnippetListService {
                 snippet.getVersion(),
                 findUserBySnippetId(snippet.getId(), jwt),
                 SnippetFilters.lintStatusOf(snippet),
-                assetClient.getSnippet(snippet.getId()).getBody());
+                content.current(snippet));
     }
 
     public SnippetDetailDTO getSnippetById(UUID id, Jwt jwt) {
@@ -105,7 +104,7 @@ public class SnippetListService {
                 snippet.getLanguage(),
                 snippet.getVersion(),
                 findUserBySnippetId(snippet.getId(), jwt),
-                assetClient.getSnippet(snippet.getId()).getBody(),
+                content.current(snippet),
                 SnippetFilters.lintStatusOf(snippet),
                 snippet.getLintViolations());
     }

@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-/** US #1 and #2: the backend reads the uploaded file. */
 class SnippetFileReaderTest {
 
     private final SnippetFileReader reader = new SnippetFileReader();

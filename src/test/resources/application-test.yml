@@ -18,7 +18,6 @@ spring:
       host: localhost
       port: 0
 
-# Azure Storage - valores fake (no se usará una conexión real)
 azure:
   storage:
     connection-string: DefaultEndpointsProtocol=http;AccountName=testaccount;AccountKey=fakeKey==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1

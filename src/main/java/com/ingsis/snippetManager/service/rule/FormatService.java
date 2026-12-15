@@ -58,6 +58,10 @@ public class FormatService {
         }
     }
 
+    public void formatInBackground(UUID snippetId, String ownerId) {
+        enqueueFormat(snippetId, ownerId, rulesOf(ownerId));
+    }
+
     private FormatterSupportedRules rulesOf(String ownerId) {
         return converter.convertToFormatterRules(
                 ruleRepository.findAllByOwnerIdAndType(ownerId, RuleType.FORMATTING));

@@ -13,6 +13,7 @@ import com.ingsis.snippetManager.model.snippet.Snippet;
 import com.ingsis.snippetManager.model.snippet.SupportedLanguage;
 import com.ingsis.snippetManager.repository.snippet.SnippetRepository;
 import com.ingsis.snippetManager.service.permission.SnippetAccess;
+import com.ingsis.snippetManager.service.rule.FormatService;
 import com.ingsis.snippetManager.service.rule.LintService;
 import com.ingsis.snippetManager.service.rule.ValidationService;
 import com.ingsis.snippetManager.service.test.TestRunService;
@@ -34,6 +35,7 @@ public class SnippetService {
     private final ValidationService validationService;
     private final LintService lintService;
     private final TestRunService testRunService;
+    private final FormatService formatService;
 
     public SnippetService(
             SnippetRepository repository,
@@ -41,13 +43,15 @@ public class SnippetService {
             SnippetAccess access,
             ValidationService validationService,
             LintService lintService,
-            TestRunService testRunService) {
+            TestRunService testRunService,
+            FormatService formatService) {
         this.repository = repository;
         this.assetClient = assetClient;
         this.access = access;
         this.validationService = validationService;
         this.lintService = lintService;
         this.testRunService = testRunService;
+        this.formatService = formatService;
     }
 
     public SnippetResponseDTO createSnippet(
@@ -80,6 +84,7 @@ public class SnippetService {
         snippet.setOwnerId(owner);
         repository.save(snippet);
         enqueueLint(snippet, jwt);
+        enqueueFormat(snippet.getId(), owner);
         return pending(snippet, owner, content);
     }
 
@@ -137,6 +142,7 @@ public class SnippetService {
         }
         enqueueLint(snippet, jwt);
         testRunService.runAllTestsForSnippet(snippet.getId(), jwt);
+        enqueueFormat(snippet.getId(), userId);
         return pending(snippet, userId, content);
     }
 
@@ -170,6 +176,14 @@ public class SnippetService {
         } catch (RuntimeException e) {
             logger.warn(
                     "Could not enqueue lint for snippet {}: {}", snippet.getId(), e.getMessage());
+        }
+    }
+
+    private void enqueueFormat(UUID snippetId, String ownerId) {
+        try {
+            formatService.formatInBackground(snippetId, ownerId);
+        } catch (RuntimeException e) {
+            logger.warn("Could not enqueue format for snippet {}: {}", snippetId, e.getMessage());
         }
     }
 

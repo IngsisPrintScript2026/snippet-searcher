@@ -38,7 +38,6 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
 
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.austral.ingsis:redis-streams-mvc:0.1.13'
@@ -53,10 +52,6 @@ dependencies {
 	testImplementation 'com.h2database:h2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-
-/* =======================
-   New Relic
-   ======================= */
 
 tasks.register("downloadNewRelic", Download) {
 	src "https://download.newrelic.com/newrelic/java-agent/newrelic-agent/current/newrelic-java.zip"
@@ -73,10 +68,6 @@ tasks.named("bootJar") {
     dependsOn unzipNewRelic
 }
 
-/* =======================
-   BootRun con Agent
-   ======================= */
-
 bootRun {
 	dependsOn unzipNewRelic
 	jvmArgs = [
@@ -84,19 +75,7 @@ bootRun {
 	]
 }
 
-/* =======================
-   Testing / Coverage
-   ======================= */
 
-
-/* =======================
-   Hooks / Quality
-   ======================= */
-
-
-/* =======================
-   Calidad: formato, Checkstyle y cobertura >= 80 % (como PrintScript)
-   ======================= */
 
 ext.coverageExcludes = ['**/SecurityConfig*', '**/config/**', '**/*Config.class', '**/dto/**']
 apply from: 'gradle/quality.gradle'

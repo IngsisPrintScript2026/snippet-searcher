@@ -95,7 +95,6 @@ public class SnippetController {
         return createSnippetCommon(snippet, content, jwt);
     }
 
-    /** US #1: the snippet arrives as a file; the backend reads it (see SnippetFileReader). */
     @PostMapping(value = "/create/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SnippetResponseDTO> createSnippetFromFile(
             @ModelAttribute RequestFileDTO fileDTO, @AuthenticationPrincipal Jwt jwt) {
@@ -108,7 +107,6 @@ public class SnippetController {
         return createSnippetFromText(read, jwt);
     }
 
-    /** US #2: like the editor update, with the content read from the uploaded file. */
     @PutMapping(value = "/{id}/update/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SnippetResponseDTO> updateSnippetFromFile(
             @PathVariable UUID id,
@@ -123,7 +121,6 @@ public class SnippetController {
         return updateSnippetFromText(id, read, jwt);
     }
 
-    /** 400 with the reason in {@code error}, which the UI shows. */
     private static ResponseEntity<SnippetResponseDTO> invalidFile(InvalidSnippetFileException e) {
         return ResponseEntity.badRequest()
                 .body(

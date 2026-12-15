@@ -116,6 +116,16 @@ class RuleServiceFlowsTest {
     }
 
     @Test
+    void aSavedSnippetIsFormattedAgainWithItsOwnersRules() {
+        when(formatted.findByOriginalSnippetId(snippet.getId())).thenReturn(Optional.empty());
+
+        format.formatInBackground(snippet.getId(), "ana");
+
+        verify(outbox).enqueue(eq(OutboxType.FORMAT), eq(snippet.getId()), eq("ana"), any());
+        assertEquals(1, events.size());
+    }
+
+    @Test
     void rejectsUpdatesOfRulesTheUserDoesNotHaveOrWithBadValues() {
         UUID other = UUID.randomUUID();
         when(userRules.findByUserIdAndRuleId("ana", other)).thenReturn(Optional.empty());

@@ -59,14 +59,15 @@ class SnippetOperationsFlowsTest {
     private final TestRunService runs = mock(TestRunService.class);
     private final SnippetAccess access = new SnippetAccess(permissions);
     private final SnippetService service =
-            new SnippetService(repository, assets, access, validation, lint, runs);
+            new SnippetService(repository, assets, access, validation, lint, runs, format);
     private final SnippetDeletionService deletion =
             new SnippetDeletionService(repository, assets, access, testing);
     private final SnippetDownloadService downloads =
             new SnippetDownloadService(repository, formatted, assets, access, format);
     private final SnippetShareService sharing = new SnippetShareService(repository, access, users);
     private final SnippetListService listService =
-            new SnippetListService(repository, assets, access, users);
+            new SnippetListService(
+                    repository, new SnippetContent(assets, formatted), access, users);
     private final SnippetExecutionService execution =
             new SnippetExecutionService(repository, access, engine);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();

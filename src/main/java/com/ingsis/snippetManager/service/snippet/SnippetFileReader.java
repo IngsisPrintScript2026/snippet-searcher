@@ -16,21 +16,15 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Reads an uploaded snippet file (US #1 and #2) into the same request the editor sends: the content
- * as UTF-8 text, the language from the extension and, when creating, the name from the file name.
- */
 @Component
 public class SnippetFileReader {
 
-    /** Creating: a missing name is the file name without its extension. */
     public RequestSnippetDTO forCreate(RequestFileDTO dto) {
         MultipartFile file = requireFile(dto);
         String name = isBlank(dto.name()) ? baseName(file.getOriginalFilename()) : dto.name();
         return read(dto, file, name);
     }
 
-    /** Updating: a missing name keeps the snippet's current one. */
     public RequestSnippetDTO forUpdate(RequestFileDTO dto) {
         MultipartFile file = requireFile(dto);
         return read(dto, file, isBlank(dto.name()) ? null : dto.name());
@@ -57,7 +51,6 @@ public class SnippetFileReader {
         return dto.file();
     }
 
-    /** The language sent, which must match the extension, or the one of the extension. */
     private static String languageOf(String requested, String extension) {
         if (isBlank(requested)) {
             return byExtension(extension)
@@ -91,7 +84,6 @@ public class SnippetFileReader {
                 .findFirst();
     }
 
-    /** The bytes as UTF-8; anything else (a binary file, another encoding) is rejected. */
     private static String contentOf(MultipartFile file) {
         try {
             return StandardCharsets.UTF_8

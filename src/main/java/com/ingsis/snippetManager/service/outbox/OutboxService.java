@@ -73,10 +73,6 @@ public class OutboxService {
         this.retryAfter = retryAfter;
     }
 
-    /**
-     * Stores the request to send it to the engine and marks the snippet PENDING for that job, in
-     * the same transaction: the snippet is PENDING exactly while there is a request on its way.
-     */
     @Transactional
     public UUID enqueue(
             OutboxType type, UUID snippetId, String ownerId, Function<UUID, Object> eventFactory) {

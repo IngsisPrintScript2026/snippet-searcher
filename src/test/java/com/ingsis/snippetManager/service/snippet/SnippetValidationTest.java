@@ -22,8 +22,10 @@ import com.ingsis.snippetManager.model.permission.AuthorizationActions;
 import com.ingsis.snippetManager.model.snippet.Snippet;
 import com.ingsis.snippetManager.model.snippet.SnippetStatus;
 import com.ingsis.snippetManager.model.snippet.SupportedLanguage;
+import com.ingsis.snippetManager.repository.snippet.SnippetFormattedRepository;
 import com.ingsis.snippetManager.repository.snippet.SnippetRepository;
 import com.ingsis.snippetManager.service.permission.SnippetAccess;
+import com.ingsis.snippetManager.service.rule.FormatService;
 import com.ingsis.snippetManager.service.rule.LintService;
 import com.ingsis.snippetManager.service.rule.ValidationService;
 import com.ingsis.snippetManager.service.test.TestRunService;
@@ -52,9 +54,20 @@ class SnippetValidationTest {
 
     private final SnippetAccess access = new SnippetAccess(permissions);
     private final SnippetService service =
-            new SnippetService(repository, assetClient, access, ruleService, lint, testingService);
+            new SnippetService(
+                    repository,
+                    assetClient,
+                    access,
+                    ruleService,
+                    lint,
+                    testingService,
+                    mock(FormatService.class));
     private final SnippetListService listService =
-            new SnippetListService(repository, assetClient, access, authentication);
+            new SnippetListService(
+                    repository,
+                    new SnippetContent(assetClient, mock(SnippetFormattedRepository.class)),
+                    access,
+                    authentication);
 
     private final Jwt jwt =
             Jwt.withTokenValue("token")
