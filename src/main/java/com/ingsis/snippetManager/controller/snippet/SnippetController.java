@@ -107,6 +107,15 @@ public class SnippetController {
         return createSnippetFromText(read, jwt);
     }
 
+    @PostMapping("/fail")
+    public ResponseEntity<?> failTest(@AuthenticationPrincipal Jwt jwt) {
+        try {
+            throw new NoSuchElementException();
+        } catch (NoSuchElementException e) {
+            throw new NoSuchElementException();
+        }
+    }
+
     @PutMapping(value = "/{id}/update/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SnippetResponseDTO> updateSnippetFromFile(
             @PathVariable UUID id,
