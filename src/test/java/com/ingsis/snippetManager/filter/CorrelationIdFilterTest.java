@@ -1,7 +1,7 @@
 package com.ingsis.snippetManager.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -14,21 +14,33 @@ class CorrelationIdFilterTest {
 
     private final CorrelationIdFilter filter = new CorrelationIdFilter();
 
-    private String seenWith(MockHttpServletRequest request) throws Exception {
+    private String[] seenAndReturned(String incoming) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        if (incoming != null) {
+            request.addHeader("X-Correlation-Id", incoming);
+        }
+        MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicReference<String> seen = new AtomicReference<>();
-        filter.doFilter(
-                request,
-                new MockHttpServletResponse(),
-                (req, res) -> seen.set(MDC.get("correlationId")));
-        return seen.get();
+        filter.doFilter(request, response, (req, res) -> seen.set(MDC.get("correlationId")));
+        return new String[] {seen.get(), response.getHeader("X-Correlation-Id")};
     }
 
     @Test
-    void keepsTheIncomingIdOrCreatesOne() throws Exception {
-        MockHttpServletRequest withId = new MockHttpServletRequest();
-        withId.addHeader("X-Correlation-Id", "abc");
-        assertEquals("abc", seenWith(withId));
-        assertNotNull(seenWith(new MockHttpServletRequest()));
+    void keepsAValidIncomingIdAndEchoesIt() throws Exception {
+        String[] result = seenAndReturned("abc-123");
+        assertEquals("abc-123", result[0]);
+        assertEquals("abc-123", result[1]);
         assertNull(MDC.get("correlationId"));
+    }
+
+    @Test
+    void createsOneWhenMissingOrInvalid() throws Exception {
+        String[] missing = seenAndReturned(null);
+        assertEquals(36, missing[0].length());
+        assertEquals(missing[0], missing[1]);
+
+        String[] invalid = seenAndReturned("bad id\nwith newline");
+        assertNotEquals("bad id\nwith newline", invalid[0]);
+        assertEquals(36, invalid[0].length());
     }
 }

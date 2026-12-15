@@ -12,6 +12,7 @@ import com.ingsis.snippetManager.dto.engine.response.LanguageDTO;
 import com.ingsis.snippetManager.dto.engine.response.RunSnippetResponseDTO;
 import com.ingsis.snippetManager.dto.engine.response.TestResponseDTO;
 import com.ingsis.snippetManager.dto.engine.response.ValidationResult;
+import com.ingsis.snippetManager.filter.CorrelationIdInterceptor;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -39,7 +40,7 @@ public class EngineClient {
 
     @Autowired
     public EngineClient(@Value("${engine.service.base-url}") String engine) {
-        this(engine, new RestTemplate());
+        this(engine, CorrelationIdInterceptor.restTemplate());
     }
 
     EngineClient(String engine, RestTemplate restTemplate) {

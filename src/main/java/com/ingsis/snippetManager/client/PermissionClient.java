@@ -2,6 +2,7 @@ package com.ingsis.snippetManager.client;
 
 import com.ingsis.snippetManager.dto.permission.CreatePermission;
 import com.ingsis.snippetManager.dto.permission.FilterDTO;
+import com.ingsis.snippetManager.filter.CorrelationIdInterceptor;
 import com.ingsis.snippetManager.model.permission.AuthorizationActions;
 import java.util.List;
 import java.util.UUID;
@@ -29,7 +30,7 @@ public class PermissionClient {
 
     @Autowired
     public PermissionClient(@Value("${permission.service.base-url}") String authServiceUrl) {
-        this(authServiceUrl, new RestTemplate());
+        this(authServiceUrl, CorrelationIdInterceptor.restTemplate());
     }
 
     PermissionClient(String authServiceUrl, RestTemplate restTemplate) {

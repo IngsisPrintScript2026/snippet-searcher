@@ -1,5 +1,6 @@
 package com.ingsis.snippetManager.client;
 
+import com.ingsis.snippetManager.filter.CorrelationIdInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -18,7 +19,7 @@ public class AuthenticationClient {
 
     @Autowired
     public AuthenticationClient(@Value("${auth.service.base-url}") String authServiceUrl) {
-        this(authServiceUrl, new RestTemplate());
+        this(authServiceUrl, CorrelationIdInterceptor.restTemplate());
     }
 
     AuthenticationClient(String authServiceUrl, RestTemplate restTemplate) {
