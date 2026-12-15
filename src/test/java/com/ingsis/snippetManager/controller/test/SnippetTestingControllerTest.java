@@ -60,15 +60,12 @@ class SnippetTestingControllerTest {
     }
 
     @Test
-    void listsFindsDeletesAndRuns() {
+    void listsDeletesAndRuns() {
         when(service.getTestsBySnippetIds(snippet, jwt))
                 .thenReturn(List.of(dto))
                 .thenThrow(new IllegalStateException());
         assertEquals(List.of(dto), controller.getSnippetTests(jwt, snippet).getBody());
         assertTrue(controller.getSnippetTests(jwt, snippet).getBody().isEmpty());
-
-        when(service.getTest(test.getId())).thenReturn(test);
-        assertEquals(snippet, controller.getSnippetIdByTestId(jwt, test.getId()).getBody());
 
         assertEquals(
                 HttpStatus.OK, controller.deleteParticularTest(jwt, test.getId()).getStatusCode());
@@ -76,11 +73,6 @@ class SnippetTestingControllerTest {
         assertEquals(
                 HttpStatus.NOT_FOUND,
                 controller.deleteParticularTest(jwt, test.getId()).getStatusCode());
-        assertEquals(HttpStatus.OK, controller.deleteTests(jwt, snippet).getStatusCode());
-        doThrow(new IllegalStateException("no está"))
-                .when(service)
-                .deleteTestsBySnippet(any(UUID.class), any());
-        assertEquals(HttpStatus.NOT_FOUND, controller.deleteTests(jwt, snippet).getStatusCode());
 
         TestToRunDTO run = new TestToRunDTO(test.getId(), snippet);
         TestResponseDTO passed =

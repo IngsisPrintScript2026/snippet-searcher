@@ -12,13 +12,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.ingsis.snippetManager.dto.engine.interactive.InteractiveInputRequest;
 import com.ingsis.snippetManager.dto.engine.interactive.StartInteractiveRequest;
 import com.ingsis.snippetManager.dto.engine.request.FormatRequestDTO;
-import com.ingsis.snippetManager.dto.engine.request.LintRequestDTO;
 import com.ingsis.snippetManager.dto.engine.request.RunSnippetRequestDTO;
 import com.ingsis.snippetManager.dto.engine.request.SimpleRunSnippet;
 import com.ingsis.snippetManager.dto.engine.request.TestRequestDTO;
 import com.ingsis.snippetManager.dto.engine.response.FormatterSupportedRules;
 import com.ingsis.snippetManager.dto.engine.response.LanguageDTO;
-import com.ingsis.snippetManager.dto.engine.response.LintSupportedRules;
 import com.ingsis.snippetManager.model.snippet.SupportedLanguage;
 import java.io.IOException;
 import java.util.List;
@@ -62,14 +60,6 @@ class EngineClientTest {
                                         id, id, "1.0", PS, new FormatterSupportedRules(Map.of())),
                                 "t")
                         .getBody());
-        answers("/run/analyze", "{\"message\":null,\"valid\":true}");
-        assertEquals(
-                true,
-                engine.analyze(
-                                new LintRequestDTO(id, PS, "1.0", new LintSupportedRules(Map.of())),
-                                "t")
-                        .getBody()
-                        .valid());
         answers("/run/validate", "{\"message\":\"x\",\"valid\":false}");
         assertEquals(
                 false, engine.validate(new SimpleRunSnippet(id, PS, "1.0"), "t").getBody().valid());

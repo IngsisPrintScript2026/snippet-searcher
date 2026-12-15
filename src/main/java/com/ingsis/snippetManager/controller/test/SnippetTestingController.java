@@ -17,7 +17,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -75,28 +74,11 @@ public class SnippetTestingController {
         }
     }
 
-    @GetMapping("/{testId}")
-    public ResponseEntity<UUID> getSnippetIdByTestId(
-            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID testId) {
-        return ResponseEntity.ok(testSnippetService.getTest(testId).getSnippetId());
-    }
-
     @DeleteMapping()
     public ResponseEntity<String> deleteParticularTest(
             @AuthenticationPrincipal Jwt jwt, @RequestParam UUID testId) {
         try {
             testSnippetService.deleteTest(testId);
-            return ResponseEntity.ok("Test deleted successfully");
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
-
-    @DeleteMapping("/delete")
-    public ResponseEntity<String> deleteTests(
-            @AuthenticationPrincipal Jwt jwt, @RequestParam UUID snippetId) {
-        try {
-            testSnippetService.deleteTestsBySnippet(snippetId, jwt);
             return ResponseEntity.ok("Test deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());

@@ -2,7 +2,6 @@ package com.ingsis.snippetManager.mapper;
 
 import com.ingsis.snippetManager.dto.engine.response.FormatterSupportedRules;
 import com.ingsis.snippetManager.dto.engine.response.LintSupportedRules;
-import com.ingsis.snippetManager.dto.snippet.RequestFileDTO;
 import com.ingsis.snippetManager.dto.snippet.RequestSnippetDTO;
 import com.ingsis.snippetManager.model.rule.Rule;
 import com.ingsis.snippetManager.model.rule.RuleCatalog;
@@ -27,15 +26,6 @@ public class Converter {
                 snippetDTO.description(),
                 snippetDTO.language(),
                 snippetDTO.version());
-    }
-
-    public Snippet convertFileToSnippet(RequestFileDTO fileDTO) {
-        return new Snippet(
-                UUID.randomUUID(),
-                fileDTO.name(),
-                fileDTO.description(),
-                fileDTO.language(),
-                fileDTO.version());
     }
 
     public FormatterSupportedRules convertToFormatterRules(List<Rule> rules) {

@@ -14,6 +14,12 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 
+  # Snippets uploaded as a file (US #1 and #2): a bigger file is answered 413
+  servlet:
+    multipart:
+      max-file-size: ${SNIPPET_MAX_FILE_SIZE:1MB}
+      max-request-size: ${SNIPPET_MAX_FILE_SIZE:1MB}
+
   jpa:
     hibernate:
       ddl-auto: update

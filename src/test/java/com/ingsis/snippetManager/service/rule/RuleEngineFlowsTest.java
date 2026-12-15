@@ -1,7 +1,6 @@
 package com.ingsis.snippetManager.service.rule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,11 +49,10 @@ class RuleEngineFlowsTest {
     private final SnippetFormattedRepository formatted = mock(SnippetFormattedRepository.class);
     private final SnippetAccess access = new SnippetAccess(permissions);
     private final Converter converter = new Converter();
-    private final LintService lint =
-            new LintService(rules, outbox, converter, engine, snippets, access);
+    private final LintService lint = new LintService(rules, outbox, converter, snippets, access);
     private final FormatService format =
             new FormatService(rules, outbox, converter, engine, snippets, formatted, access);
-    private final ValidationService validation = new ValidationService(engine, snippets);
+    private final ValidationService validation = new ValidationService(engine);
     private final UserRuleService userRuleService = new UserRuleService(rules, userRules);
     private final RuleService service = new RuleService(rules, userRules, lint, format);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();
@@ -111,17 +109,8 @@ class RuleEngineFlowsTest {
         when(engine.validate(any(), eq("t")))
                 .thenReturn(ResponseEntity.ok(new ValidationResult(null, true)));
         assertTrue(validation.validateSnippet(run, jwt).valid());
-        assertTrue(validation.convertToSimpleSnippetRunAndValidate(snippet.getId(), jwt).valid());
         when(engine.validate(any(), eq("t"))).thenReturn(ResponseEntity.badRequest().build());
         assertThrows(IllegalArgumentException.class, () -> validation.validateSnippet(run, jwt));
-
-        when(engine.analyze(any(), eq("t")))
-                .thenReturn(ResponseEntity.ok(new ValidationResult("my_var", false)));
-        assertFalse(lint.analyzeSnippet(snippet.getId(), jwt).valid());
-        when(engine.analyze(any(), eq("t")))
-                .thenReturn(ResponseEntity.internalServerError().build());
-        assertThrows(
-                IllegalArgumentException.class, () -> lint.analyzeSnippet(snippet.getId(), jwt));
 
         when(formatted.findByOriginalSnippetId(snippet.getId())).thenReturn(Optional.empty());
         when(engine.format(any(), eq("t")))

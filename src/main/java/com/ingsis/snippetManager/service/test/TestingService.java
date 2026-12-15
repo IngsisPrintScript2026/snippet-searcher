@@ -117,12 +117,6 @@ public class TestingService {
                 status);
     }
 
-    public TestSnippets getTest(UUID testId) {
-        return testSnippetsRepository
-                .findById(testId)
-                .orElseThrow(() -> new RuntimeException("Test not found"));
-    }
-
     @Transactional
     public TestSnippets createTestSnippets(TestDTO testDTO, Jwt jwt) {
         if (!access.isOwner(jwt, testDTO.snippetId())) {
@@ -144,13 +138,5 @@ public class TestingService {
             throw new RuntimeException("Snippet validation failed");
         }
         return getTestsBySnippetId(snippetId);
-    }
-
-    @Transactional
-    public void deleteTestsBySnippet(UUID snippetId, Jwt jwt) {
-        if (!access.isOwner(jwt, snippetId)) {
-            throw new RuntimeException("Snippet validation failed");
-        }
-        deleteTestsBySnippet(snippetId);
     }
 }

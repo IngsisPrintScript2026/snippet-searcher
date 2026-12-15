@@ -100,51 +100,6 @@ public class PermissionClient {
         }
     }
 
-    public boolean updateUserAuthorization(
-            String userId, AuthorizationActions action, UUID snippetId, String token) {
-        try {
-            CreatePermission updatePermission =
-                    new CreatePermission(
-                            userId, snippetId, AuthorizationActions.valueOf(action.name()));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(token);
-
-            HttpEntity<CreatePermission> request = new HttpEntity<>(updatePermission, headers);
-
-            ResponseEntity<String> response =
-                    restTemplate.postForEntity(
-                            authorizationServiceUrl + "/permissions/update", request, String.class);
-
-            return response.getStatusCode().is2xxSuccessful();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    public ResponseEntity<String> deleteUserAuthorization(
-            String userId, UUID snippetId, String token) {
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(token);
-
-            HttpEntity<UUID> request = new HttpEntity<>(snippetId, headers);
-
-            ResponseEntity<String> response =
-                    restTemplate.exchange(
-                            authorizationServiceUrl + "/permissions/delete?userId=" + userId,
-                            HttpMethod.DELETE,
-                            request,
-                            String.class);
-
-            return ResponseEntity.ok().body(response.getBody());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body(e.getMessage());
-        }
-    }
-
     public ResponseEntity<String> deleteSnippetUserAuthorization(UUID snippetId, String token) {
         try {
             ResponseEntity<String> response =

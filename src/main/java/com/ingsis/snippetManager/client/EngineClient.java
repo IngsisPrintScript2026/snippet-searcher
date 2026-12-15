@@ -5,7 +5,6 @@ import com.ingsis.snippetManager.dto.engine.interactive.InteractiveInputRequest;
 import com.ingsis.snippetManager.dto.engine.interactive.StartInteractiveRequest;
 import com.ingsis.snippetManager.dto.engine.interactive.StartInteractiveResponse;
 import com.ingsis.snippetManager.dto.engine.request.FormatRequestDTO;
-import com.ingsis.snippetManager.dto.engine.request.LintRequestDTO;
 import com.ingsis.snippetManager.dto.engine.request.RunSnippetRequestDTO;
 import com.ingsis.snippetManager.dto.engine.request.SimpleRunSnippet;
 import com.ingsis.snippetManager.dto.engine.request.TestRequestDTO;
@@ -81,10 +80,6 @@ public class EngineClient {
 
     public ResponseEntity<UUID> format(FormatRequestDTO dto, String token) {
         return post("/run/format", dto, token, UUID.class);
-    }
-
-    public ResponseEntity<ValidationResult> analyze(LintRequestDTO dto, String token) {
-        return post("/run/analyze", dto, token, ValidationResult.class);
     }
 
     public ResponseEntity<ValidationResult> validate(SimpleRunSnippet dto, String token) {

@@ -1,7 +1,6 @@
 package com.ingsis.snippetManager.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -65,27 +64,7 @@ class PermissionClientTest {
     }
 
     @Test
-    void updatesAndDeletesPermissions() {
-        server.expect(requestTo(BASE + "/permissions/update")).andRespond(withSuccess());
-        assertTrue(service.updateUserAuthorization("ana", AuthorizationActions.READ, snippet, "t"));
-        server.reset();
-        server.expect(requestTo(BASE + "/permissions/update")).andRespond(withServerError());
-        assertFalse(
-                service.updateUserAuthorization("ana", AuthorizationActions.READ, snippet, "t"));
-
-        server.reset();
-        server.expect(requestTo(BASE + "/permissions/delete?userId=ana"))
-                .andExpect(method(HttpMethod.DELETE))
-                .andRespond(withSuccess("borrado", MediaType.TEXT_PLAIN));
-        assertEquals("borrado", service.deleteUserAuthorization("ana", snippet, "t").getBody());
-        server.reset();
-        server.expect(requestTo(BASE + "/permissions/delete?userId=ana"))
-                .andRespond(withServerError());
-        assertEquals(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                service.deleteUserAuthorization("ana", snippet, "t").getStatusCode());
-
-        server.reset();
+    void deletesTheSnippetPermissions() {
         server.expect(requestTo(BASE + "/permissions"))
                 .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withSuccess("todos", MediaType.TEXT_PLAIN));

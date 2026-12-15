@@ -63,15 +63,6 @@ public class RuleService {
                         });
     }
 
-    public Rule updateGlobalRule(UUID ruleId, String value) {
-        Rule rule =
-                ruleRepository
-                        .findById(ruleId)
-                        .orElseThrow(() -> new IllegalArgumentException("Rule not found"));
-        rule.setValue(value);
-        return ruleRepository.save(rule);
-    }
-
     @Transactional
     public String deleteRule(UUID ruleId, Jwt jwt) {
         Rule rule =
@@ -87,18 +78,6 @@ public class RuleService {
         ruleRepository.deleteById(ruleId);
         userRuleRepository.deleteAllByRuleId(ruleId);
         return "Rule deleted";
-    }
-
-    public UserRule assignRuleToUser(Jwt userId, UUID ruleId, RuleType type) {
-        UserRule userRule = new UserRule(SnippetAccess.ownerId(userId), ruleId, type);
-        return userRuleRepository.save(userRule);
-    }
-
-    @Transactional
-    public String removeRuleFromUser(Jwt jwt, UUID ruleId) {
-        int removed =
-                userRuleRepository.deleteByUserIdAndRuleId(SnippetAccess.ownerId(jwt), ruleId);
-        return removed > 0 ? "Rule removed" : "Rule not assigned";
     }
 
     @Transactional

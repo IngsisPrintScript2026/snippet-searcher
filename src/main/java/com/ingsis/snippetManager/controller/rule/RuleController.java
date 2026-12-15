@@ -1,19 +1,13 @@
 package com.ingsis.snippetManager.controller.rule;
 
-import com.ingsis.snippetManager.dto.engine.response.ValidationResult;
 import com.ingsis.snippetManager.dto.rule.RuleView;
 import com.ingsis.snippetManager.dto.rule.UpdateRuleDTO;
 import com.ingsis.snippetManager.model.rule.Rule;
-import com.ingsis.snippetManager.model.rule.RuleCatalog;
-import com.ingsis.snippetManager.model.rule.RuleDefinition;
 import com.ingsis.snippetManager.model.rule.RuleType;
-import com.ingsis.snippetManager.model.rule.UserRule;
 import com.ingsis.snippetManager.model.snippet.SnippetStatus;
 import com.ingsis.snippetManager.service.rule.FormatService;
-import com.ingsis.snippetManager.service.rule.LintService;
 import com.ingsis.snippetManager.service.rule.RuleService;
 import com.ingsis.snippetManager.service.rule.UserRuleService;
-import com.ingsis.snippetManager.service.rule.ValidationService;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -37,21 +31,13 @@ public class RuleController {
 
     private final RuleService ruleService;
     private final UserRuleService userRuleService;
-    private final LintService lintService;
     private final FormatService formatService;
-    private final ValidationService validationService;
 
     public RuleController(
-            RuleService ruleService,
-            UserRuleService userRuleService,
-            LintService lintService,
-            FormatService formatService,
-            ValidationService validationService) {
+            RuleService ruleService, UserRuleService userRuleService, FormatService formatService) {
         this.ruleService = ruleService;
         this.userRuleService = userRuleService;
-        this.lintService = lintService;
         this.formatService = formatService;
-        this.validationService = validationService;
     }
 
     @PostMapping("/initialize")
@@ -76,20 +62,6 @@ public class RuleController {
         }
     }
 
-    @GetMapping("/catalog")
-    public ResponseEntity<List<RuleDefinition>> getCatalog(@RequestParam RuleType type) {
-        return ResponseEntity.ok(RuleCatalog.of(type));
-    }
-
-    @PutMapping("/{ruleId}")
-    public ResponseEntity<Rule> updateRule(
-            @PathVariable UUID ruleId,
-            @RequestParam String newValue,
-            @AuthenticationPrincipal Jwt jwt) {
-        Rule updated = ruleService.updateGlobalRule(ruleId, newValue);
-        return ResponseEntity.ok(updated);
-    }
-
     @DeleteMapping("/{ruleId}")
     public ResponseEntity<String> deleteRule(
             @PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
@@ -102,21 +74,6 @@ public class RuleController {
         } catch (IllegalStateException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
-    }
-
-    @PostMapping("/{ruleId}/assign")
-    public ResponseEntity<UserRule> assignRule(
-            @PathVariable UUID ruleId,
-            @RequestParam RuleType type,
-            @AuthenticationPrincipal Jwt jwt) {
-        UserRule assigned = ruleService.assignRuleToUser(jwt, ruleId, type);
-        return ResponseEntity.ok(assigned);
-    }
-
-    @DeleteMapping("/{ruleId}/unassign")
-    public ResponseEntity<String> removeRule(
-            @PathVariable UUID ruleId, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(ruleService.removeRuleFromUser(jwt, ruleId));
     }
 
     @GetMapping
@@ -139,18 +96,5 @@ public class RuleController {
     public ResponseEntity<SnippetStatus> formatSnippet(
             @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(formatService.formatSnippet(snippetId, jwt));
-    }
-
-    @GetMapping("/lint")
-    public ResponseEntity<ValidationResult> analyzeSnippet(
-            @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(lintService.analyzeSnippet(snippetId, jwt));
-    }
-
-    @GetMapping("/validate")
-    public ResponseEntity<ValidationResult> validateSnippet(
-            @RequestParam UUID snippetId, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(
-                validationService.convertToSimpleSnippetRunAndValidate(snippetId, jwt));
     }
 }

@@ -15,6 +15,7 @@ import com.ingsis.snippetManager.exception.AlreadySharedException;
 import com.ingsis.snippetManager.mapper.Converter;
 import com.ingsis.snippetManager.model.permission.AuthorizationActions;
 import com.ingsis.snippetManager.service.snippet.SnippetDeletionService;
+import com.ingsis.snippetManager.service.snippet.SnippetFileReader;
 import com.ingsis.snippetManager.service.snippet.SnippetService;
 import com.ingsis.snippetManager.service.snippet.SnippetShareService;
 import java.util.Map;
@@ -32,7 +33,8 @@ class SnippetControllerTest {
     private final SnippetDeletionService deletion = mock(SnippetDeletionService.class);
     private final SnippetShareService sharing = mock(SnippetShareService.class);
     private final SnippetController controller =
-            new SnippetController(service, deletion, sharing, new Converter());
+            new SnippetController(
+                    service, deletion, sharing, new Converter(), new SnippetFileReader());
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();
     private final UUID id = UUID.randomUUID();
     private final RequestSnippetDTO text =
@@ -85,6 +87,34 @@ class SnippetControllerTest {
         assertEquals(
                 HttpStatus.BAD_REQUEST,
                 controller.updateSnippetFromText(id, text, jwt).getStatusCode());
+    }
+
+    @Test
+    void anInvalidFileIsAnswered400WithTheReason() {
+        RequestFileDTO javascript =
+                new RequestFileDTO(
+                        "hola",
+                        "d",
+                        "printscript",
+                        "1.0",
+                        new MockMultipartFile("file", "hola.js", "text/plain", "x".getBytes()));
+        ResponseEntity<SnippetResponseDTO> created =
+                controller.createSnippetFromFile(javascript, jwt);
+        assertEquals(HttpStatus.BAD_REQUEST, created.getStatusCode());
+        assertEquals(
+                "A .js file is not a PrintScript snippet (expected .pisp)",
+                created.getBody().error());
+
+        RequestFileDTO empty =
+                new RequestFileDTO(
+                        null,
+                        null,
+                        null,
+                        null,
+                        new MockMultipartFile("file", "a.pisp", "text/plain", new byte[0]));
+        assertEquals(
+                HttpStatus.BAD_REQUEST,
+                controller.updateSnippetFromFile(id, empty, jwt).getStatusCode());
     }
 
     @Test

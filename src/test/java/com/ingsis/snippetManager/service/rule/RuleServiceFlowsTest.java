@@ -21,7 +21,6 @@ import com.ingsis.snippetManager.model.rule.RuleType;
 import com.ingsis.snippetManager.model.rule.UserRule;
 import com.ingsis.snippetManager.model.snippet.Snippet;
 import com.ingsis.snippetManager.model.snippet.SnippetFormatted;
-import com.ingsis.snippetManager.model.snippet.SnippetStatus;
 import com.ingsis.snippetManager.repository.rule.RuleRepository;
 import com.ingsis.snippetManager.repository.rule.UserRuleRepository;
 import com.ingsis.snippetManager.repository.snippet.SnippetFormattedRepository;
@@ -48,11 +47,10 @@ class RuleServiceFlowsTest {
     private final SnippetFormattedRepository formatted = mock(SnippetFormattedRepository.class);
     private final SnippetAccess access = new SnippetAccess(permissions);
     private final Converter converter = new Converter();
-    private final LintService lint =
-            new LintService(rules, outbox, converter, engine, snippets, access);
+    private final LintService lint = new LintService(rules, outbox, converter, snippets, access);
     private final FormatService format =
             new FormatService(rules, outbox, converter, engine, snippets, formatted, access);
-    private final ValidationService validation = new ValidationService(engine, snippets);
+    private final ValidationService validation = new ValidationService(engine);
     private final UserRuleService userRuleService = new UserRuleService(rules, userRules);
     private final RuleService service = new RuleService(rules, userRules, lint, format);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("ana").build();
@@ -97,7 +95,6 @@ class RuleServiceFlowsTest {
         service.updateUserRule(jwt, List.of(new UpdateRuleDTO(camel.getId(), "snake case", true)));
 
         assertTrue(camel.isActive());
-        assertEquals(SnippetStatus.PENDING, snippet.getLintStatus());
         verify(outbox).enqueue(eq(OutboxType.LINT), eq(snippet.getId()), eq("ana"), any());
         assertEquals(1, events.size());
         assertTrue(service.updateUserRule(jwt, List.of()).isEmpty());
@@ -114,7 +111,6 @@ class RuleServiceFlowsTest {
         service.updateUserRule(jwt, List.of(new UpdateRuleDTO(spaced.getId(), "false", null)));
 
         assertEquals("false", spaced.getValue());
-        assertEquals(SnippetStatus.PENDING, snippet.getFormatStatus());
         verify(formatted).save(any(SnippetFormatted.class));
         verify(outbox).enqueue(eq(OutboxType.FORMAT), eq(snippet.getId()), eq("ana"), any());
     }
@@ -152,24 +148,5 @@ class RuleServiceFlowsTest {
         assertThrows(SecurityException.class, () -> service.deleteRule(foreign.getId(), jwt));
         assertThrows(
                 NoSuchElementException.class, () -> service.deleteRule(UUID.randomUUID(), jwt));
-    }
-
-    @Test
-    void legacyEndpointsStillWork() {
-        Rule rule = rule("indent-inside-if", "4", RuleType.FORMATTING, true);
-        when(rules.findById(rule.getId())).thenReturn(Optional.of(rule));
-        when(rules.save(any())).thenAnswer(i -> i.getArgument(0));
-        assertEquals("2", service.updateGlobalRule(rule.getId(), "2").getValue());
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.updateGlobalRule(UUID.randomUUID(), "2"));
-
-        when(userRules.save(any())).thenAnswer(i -> i.getArgument(0));
-        assertEquals(
-                rule.getId(),
-                service.assignRuleToUser(jwt, rule.getId(), RuleType.LINT).getRuleId());
-        when(userRules.deleteByUserIdAndRuleId("ana", rule.getId())).thenReturn(1).thenReturn(0);
-        assertEquals("Rule removed", service.removeRuleFromUser(jwt, rule.getId()));
-        assertEquals("Rule not assigned", service.removeRuleFromUser(jwt, rule.getId()));
     }
 }

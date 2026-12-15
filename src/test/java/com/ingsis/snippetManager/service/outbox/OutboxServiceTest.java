@@ -87,6 +87,24 @@ class OutboxServiceTest {
     }
 
     @Test
+    void enqueueMarksTheSnippetPendingForThatJob() {
+        Snippet snippet = new Snippet(snippetId, "s", "", "printscript", "1.0");
+        snippet.setLintStatus(SnippetStatus.FAILED);
+        snippet.setLintViolations(List.of("old"));
+        snippet.setFormatStatus(SnippetStatus.PASSED);
+        when(snippetRepository.findById(snippetId)).thenReturn(Optional.of(snippet));
+
+        service.enqueue(OutboxType.LINT, snippetId, "user-1", id -> Map.of());
+        assertEquals(SnippetStatus.PENDING, snippet.getLintStatus());
+        assertEquals(List.of(), snippet.getLintViolations());
+        assertEquals(SnippetStatus.PASSED, snippet.getFormatStatus());
+
+        service.enqueue(OutboxType.FORMAT, snippetId, "user-1", id -> Map.of());
+        assertEquals(SnippetStatus.PENDING, snippet.getFormatStatus());
+        verify(snippetRepository, times(2)).save(snippet);
+    }
+
+    @Test
     void relayPublishesPendingRequestsAndMarksThemSent() {
         OutboxEvent event = pending();
         pendingRows(event);

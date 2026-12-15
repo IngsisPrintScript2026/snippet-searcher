@@ -68,8 +68,6 @@ public class FormatService {
                 snippetRepository
                         .findById(snippet)
                         .orElseThrow(() -> new IllegalArgumentException("Snippet not found"));
-        snippetToFormat.setFormatStatus(SnippetStatus.PENDING);
-        snippetRepository.save(snippetToFormat);
         FormatTarget target = new FormatTarget(formatSlotOf(snippet), formatRules);
         outboxService.enqueue(
                 OutboxType.FORMAT,

@@ -73,6 +73,10 @@ public class OutboxService {
         this.retryAfter = retryAfter;
     }
 
+    /**
+     * Stores the request to send it to the engine and marks the snippet PENDING for that job, in
+     * the same transaction: the snippet is PENDING exactly while there is a request on its way.
+     */
     @Transactional
     public UUID enqueue(
             OutboxType type, UUID snippetId, String ownerId, Function<UUID, Object> eventFactory) {
@@ -87,7 +91,18 @@ public class OutboxService {
         repository.supersedeUnfinished(snippetId, type);
         repository.save(
                 new OutboxEvent(eventId, type, snippetId, ownerId, payload, clock.instant()));
+        snippetRepository.findById(snippetId).ifPresent(snippet -> markPending(snippet, type));
         return eventId;
+    }
+
+    private void markPending(Snippet snippet, OutboxType type) {
+        if (type == OutboxType.LINT) {
+            snippet.setLintStatus(SnippetStatus.PENDING);
+            snippet.setLintViolations(List.of());
+        } else {
+            snippet.setFormatStatus(SnippetStatus.PENDING);
+        }
+        snippetRepository.save(snippet);
     }
 
     @Transactional

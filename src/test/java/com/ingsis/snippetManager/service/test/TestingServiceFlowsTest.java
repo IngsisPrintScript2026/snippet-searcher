@@ -110,7 +110,7 @@ class TestingServiceFlowsTest {
     }
 
     @Test
-    void listsDeletesAndFindsTests() {
+    void listsAndDeletesTests() {
         TestSnippets test = created();
         when(tests.findAllBySnippetId(id)).thenReturn(List.of(test));
         assertEquals("t1", service.getTestsBySnippetIds(id, jwt).get(0).name());
@@ -118,15 +118,11 @@ class TestingServiceFlowsTest {
                 RuntimeException.class, () -> service.getTestsBySnippetIds(UUID.randomUUID(), jwt));
 
         when(tests.findById(test.getId())).thenReturn(Optional.of(test));
-        assertEquals(id, service.getTest(test.getId()).getSnippetId());
         service.deleteTest(test.getId());
         verify(tests).delete(test);
         assertThrows(EntityNotFoundException.class, () -> service.deleteTest(UUID.randomUUID()));
-        assertThrows(RuntimeException.class, () -> service.getTest(UUID.randomUUID()));
 
-        service.deleteTestsBySnippet(id, jwt);
+        service.deleteTestsBySnippet(id);
         verify(tests).deleteAll(List.of(test));
-        assertThrows(
-                RuntimeException.class, () -> service.deleteTestsBySnippet(UUID.randomUUID(), jwt));
     }
 }

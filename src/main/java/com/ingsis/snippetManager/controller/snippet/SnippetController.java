@@ -5,18 +5,19 @@ import com.ingsis.snippetManager.dto.snippet.RequestSnippetDTO;
 import com.ingsis.snippetManager.dto.snippet.ShareDTO;
 import com.ingsis.snippetManager.dto.snippet.SnippetResponseDTO;
 import com.ingsis.snippetManager.exception.AlreadySharedException;
+import com.ingsis.snippetManager.exception.InvalidSnippetFileException;
 import com.ingsis.snippetManager.mapper.Converter;
 import com.ingsis.snippetManager.model.permission.AuthorizationActions;
 import com.ingsis.snippetManager.model.snippet.Snippet;
 import com.ingsis.snippetManager.service.snippet.SnippetDeletionService;
+import com.ingsis.snippetManager.service.snippet.SnippetFileReader;
 import com.ingsis.snippetManager.service.snippet.SnippetService;
 import com.ingsis.snippetManager.service.snippet.SnippetShareService;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -37,20 +38,19 @@ public class SnippetController {
     private final SnippetDeletionService deletionService;
     private final SnippetShareService shareService;
     private final Converter converter;
+    private final SnippetFileReader fileReader;
 
     public SnippetController(
             SnippetService snippetService,
             SnippetDeletionService deletionService,
             SnippetShareService shareService,
-            Converter converter) {
+            Converter converter,
+            SnippetFileReader fileReader) {
         this.snippetService = snippetService;
         this.deletionService = deletionService;
         this.shareService = shareService;
         this.converter = converter;
-    }
-
-    private Snippet getSnippetFromFile(RequestFileDTO fileDTO) {
-        return converter.convertFileToSnippet(fileDTO);
+        this.fileReader = fileReader;
     }
 
     private Snippet getSnippetFromText(RequestSnippetDTO fileDTO) {
@@ -87,15 +87,6 @@ public class SnippetController {
         return ResponseEntity.ok(dto);
     }
 
-    @PostMapping("/create/file")
-    public ResponseEntity<SnippetResponseDTO> createSnippetFromFile(
-            @ModelAttribute RequestFileDTO fileDTO, @AuthenticationPrincipal Jwt jwt)
-            throws IOException {
-        Snippet snippet = getSnippetFromFile(fileDTO);
-        String content = new String(fileDTO.file().getBytes(), StandardCharsets.UTF_8);
-        return createSnippetCommon(snippet, content, jwt);
-    }
-
     @PostMapping("/create/text")
     public ResponseEntity<SnippetResponseDTO> createSnippetFromText(
             @RequestBody RequestSnippetDTO snippetDTO, @AuthenticationPrincipal Jwt jwt) {
@@ -104,15 +95,40 @@ public class SnippetController {
         return createSnippetCommon(snippet, content, jwt);
     }
 
-    @PutMapping("/{id}/update/file")
+    /** US #1: the snippet arrives as a file; the backend reads it (see SnippetFileReader). */
+    @PostMapping(value = "/create/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SnippetResponseDTO> createSnippetFromFile(
+            @ModelAttribute RequestFileDTO fileDTO, @AuthenticationPrincipal Jwt jwt) {
+        RequestSnippetDTO read;
+        try {
+            read = fileReader.forCreate(fileDTO);
+        } catch (InvalidSnippetFileException e) {
+            return invalidFile(e);
+        }
+        return createSnippetFromText(read, jwt);
+    }
+
+    /** US #2: like the editor update, with the content read from the uploaded file. */
+    @PutMapping(value = "/{id}/update/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SnippetResponseDTO> updateSnippetFromFile(
             @PathVariable UUID id,
             @ModelAttribute RequestFileDTO fileDTO,
-            @AuthenticationPrincipal Jwt jwt)
-            throws IOException {
-        Snippet snippet = getSnippetFromFile(fileDTO);
-        String content = new String(fileDTO.file().getBytes(), StandardCharsets.UTF_8);
-        return updateSnippetCommon(id, snippet, content, jwt);
+            @AuthenticationPrincipal Jwt jwt) {
+        RequestSnippetDTO read;
+        try {
+            read = fileReader.forUpdate(fileDTO);
+        } catch (InvalidSnippetFileException e) {
+            return invalidFile(e);
+        }
+        return updateSnippetFromText(id, read, jwt);
+    }
+
+    /** 400 with the reason in {@code error}, which the UI shows. */
+    private static ResponseEntity<SnippetResponseDTO> invalidFile(InvalidSnippetFileException e) {
+        return ResponseEntity.badRequest()
+                .body(
+                        new SnippetResponseDTO(
+                                null, null, null, null, null, null, "FAILED", e.getMessage()));
     }
 
     @PutMapping("/{id}/update/text")
